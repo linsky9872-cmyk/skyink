@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="晴硯出勤">
+<meta name="theme-color" content="#ffffff">
+<title>晴硯出勤</title>
+<style>html,body{margin:0;height:100%;background:#fff}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}#m{font:16px sans-serif;padding:24px;color:#555}</style>
+</head><body>
+<div id="m">載入中…</div>
+<script>
+// ▼ 部署後把這行換成你的 Apps Script「網頁應用程式」網址（/exec 結尾）
+var EXEC='https://script.google.com/macros/s/AKfycbzsLpgGtW5uZ0olrP70Hp_yheoR78RKy2-I8JvNp8PAvXzM-CXSKDZw35_o1mxJm1WYJA/exec';
+var k=new URLSearchParams(location.search).get('k')||'';
+try{ if(k) localStorage.setItem('skyink_k',k); else k=localStorage.getItem('skyink_k')||''; }catch(e){}
+var f=document.createElement('iframe');
+f.allow='clipboard-write; fullscreen';
+f.src=EXEC+(k?'?k='+encodeURIComponent(k):'');
+f.onload=function(){var m=document.getElementById('m');if(m)m.remove()};
+document.body.appendChild(f);
+</script></body></html>
