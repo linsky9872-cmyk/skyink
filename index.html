@@ -3,6 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>晴硯水電 出勤簿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b6b78">
 <meta name="application-name" content="出勤簿">
@@ -1939,6 +1941,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function loadRoster(){
     return rpc('roster',{}).then(function(list){
       R={};list.forEach(function(m){R[m.id]=m;if(m.group&&m.groupName)GLx[m.group]=m.groupName});
+      lsSet('skyink_roster',JSON.stringify(list));
       rpc('adminRoster',{}).then(function(l){ADM=Array.isArray(l)?l:[];renderGateAdmin()}).catch(function(){ADM=[]});rosterReady=true;gSig.w='';schedule();
     }).catch(function(e){rosterReady=false;$('g-loading').textContent=(e&&e.message)||'連線失敗，請檢查網路後重新整理。';throw e});
   }
@@ -2197,10 +2200,12 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
   function lsSet(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
   var pickMid=null;
+  var autoIn=false; // 這支手機已記住師傅：開啟時直接登入，不先顯示選身分
   var ADM=[],meAdm=null; // 主管帳號清單（登入前顯示用）／目前登入的主管
   function renderGate(){
-    var g=$('gate');g.hidden=entered;if(entered)return;
+    var g=$('gate');g.hidden=entered;if(entered){autoIn=false;return}
     if(!gSig.logo){gSig.logo=1;$('g-logo').innerHTML=LOGO_SVG}
+    if(autoIn){$('g-home').hidden=true;$('g-worker').hidden=true;$('g-admin').hidden=true;$('g-loading').hidden=false;$('g-loading').textContent='登入中…';return}
     var ready=rosterReady;
     $('g-home').hidden=gStep!=='home';$('g-worker').hidden=gStep!=='worker';$('g-admin').hidden=gStep!=='admin';
     $('g-w').disabled=!ready;$('g-m').disabled=!ready;$('g-loading').hidden=ready;
@@ -2290,8 +2295,10 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function useSaved(){
     if(!saved)return;
     authToken=saved.token;
-    rpc('whoami',{}).then(function(w){if(w.mustChange){showPinMod(true,'',function(){afterLogin('worker',w.mid,saved.token)});return}afterLogin('worker',w.mid,saved.token)}).catch(function(){
-      lsSet('skyink_w',null);saved=null;authToken=null;gSig.w='';toast('登入已失效，請重新輸入 PIN');renderGate();
+    rpc('whoami',{}).then(function(w){if(w.mustChange){showPinMod(true,'',function(){afterLogin('worker',w.mid,saved.token)});return}afterLogin('worker',w.mid,saved.token)}).catch(function(e){
+      autoIn=false;gSig.w='';
+      if(e&&e.code==='network'){authToken=null;toast('連線不穩，請稍後再試');renderGate();return}   /* 只是網路問題：保留這支手機的登入 */
+      lsSet('skyink_w',null);saved=null;authToken=null;toast('登入已失效，請重新輸入 PIN');renderGate();
     });
   }
   function doLogout(){
@@ -2846,8 +2853,16 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     sub('pay',db.collection('pay'));
     db.doc('settings/main').onSnapshot(function(snap){S.settings=snap.exists?(snap.data()||{}):{};loadedSettings=true;schedule()});
     try{var sv=JSON.parse(lsGet('skyink_w')||'null');if(sv&&sv.mid&&sv.token)saved=sv}catch(e){}
-    await loadRoster();
     var bk=window.BOOT&&window.BOOT.k;
+    var cr=null;try{cr=JSON.parse(lsGet('skyink_roster')||'null')}catch(e){}
+    if(Array.isArray(cr)&&cr.length&&!bk){
+      /* 有上次的名單快取：先用它，馬上可操作；背景再更新 */
+      R={};cr.forEach(function(m){R[m.id]=m;if(m.group&&m.groupName)GLx[m.group]=m.groupName});rosterReady=true;gSig.w='';
+      loadRoster().catch(function(){});
+      if(saved&&R[saved.mid]){autoIn=true;renderGate();useSaved();return}
+      renderGate();return;
+    }
+    await loadRoster();
     if(bk){
       $('g-loading').textContent='登入中…';
       try{
