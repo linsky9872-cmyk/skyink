@@ -113,6 +113,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .entry-t{font-family:var(--font-num);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .x{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer;border-radius:6px}
 .staff{display:grid;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+/* 師傅排序 */
+.ordrow{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--line);background:var(--surface)}
+.ordrow:last-child{border-bottom:0}
+.ordrow .ordsp{flex:1}
+.ordh{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:20px;line-height:1;padding:6px 8px;color:var(--muted)}
+.ordrow.dragging{background:var(--accent-tint);box-shadow:0 2px 10px rgba(0,0,0,.18);border-radius:8px}
+.ordrow .btn{min-width:38px}
 details.staff>summary{list-style:none;cursor:pointer;display:grid;gap:5px}
 details.staff>summary::-webkit-details-marker{display:none}
 details.staff>summary .sl{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -483,6 +490,9 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     <div class="card" id="pp-sum"></div>
     <h2>師傅一覽（點開可編輯）</h2>
     <div class="card" id="staff"></div>
+    <details class="sec"><summary>師傅排序（拖曳或按 ▲▼ 調整）</summary>
+    <div class="card" id="ord-mgr"></div>
+    </details>
     <details class="sec"><summary>組別管理（新增、改名、刪除）</summary>
     <div class="card" id="grp-mgr"></div>
     </details>
@@ -658,8 +668,70 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function crewNames(r){return crewOf(r).map(nameOf).join('、')}
   function byOf(r){return r.by||r.uid}
   function sortedMembers(){
+    var o=(S.settings&&Array.isArray(S.settings.order))?S.settings.order:[];
     return Object.keys(S.members).sort(function(a,b){
+      var ia=o.indexOf(a),ib=o.indexOf(b);
+      if(ia>=0&&ib>=0)return ia-ib;
+      if(ia>=0)return -1;if(ib>=0)return 1;
       var ga=gIdx(groupOf(a)),gb=gIdx(groupOf(b));if(ga!==gb)return ga-gb;return nameOf(a).localeCompare(nameOf(b),'zh-Hant')});
+  }
+  /* ---- 師傅排序（拖曳或 ▲▼），存在 settings/main.order，全站名單共用 ---- */
+  var ordWork=null,ordTimer=0,ordDrag=false;
+  function ordIds(){return ordWork||sortedMembers()}
+  function queueOrder(){
+    clearTimeout(ordTimer);
+    ordTimer=setTimeout(function(){
+      var list=ordWork&&ordWork.slice();if(!list||!db)return;
+      db.doc('settings/main').set(Object.assign({},S.settings,{order:list})).then(function(){
+        ordWork=null;Object.keys(sigs).forEach(function(k){delete sigs[k]});
+        loadRoster().catch(function(){});schedule();toast('順序已儲存');
+      }).catch(function(e){ordWork=null;delete sigs.o;fail(e);renderOrdMgr()});
+    },500);
+  }
+  function moveOrd(u,to){
+    var l=ordIds().slice(),i=l.indexOf(u);
+    if(i<0||to<0||to>=l.length||to===i)return;
+    l.splice(i,1);l.splice(to,0,u);ordWork=l;drawOrd();queueOrder();
+  }
+  function drawOrd(){
+    var box=$('ord-mgr');if(!box)return;
+    var ids=ordIds();sigs.o=JSON.stringify([ids,ids.map(nameOf)]);
+    box.textContent='';
+    if(!ids.length){box.appendChild(el('p','hint','還沒有師傅資料。'));return}
+    box.appendChild(el('p','hint','按住左邊的「⠿」上下拖曳，或按 ▲▼ 移動。這個順序會套用到全部有師傅名字的名單（看板、日曆、摘要、匯出、登入頁）。'));
+    var wrap=el('div');box.appendChild(wrap);
+    ids.forEach(function(u,i){
+      var row=el('div','ordrow');row.dataset.u=u;
+      var hd=el('span','ordh','⠿');hd.title='拖曳排序';hd.setAttribute('aria-label','拖曳排序');
+      var nm=el('b',null,nameOf(u));var gp=el('span',grpCls(groupOf(u)),GL[groupOf(u)]);
+      var up=el('button','btn ghost small','▲');up.type='button';up.setAttribute('aria-label','上移');up.disabled=i===0;up.onclick=function(){moveOrd(u,i-1)};
+      var dn=el('button','btn ghost small','▼');dn.type='button';dn.setAttribute('aria-label','下移');dn.disabled=i===ids.length-1;dn.onclick=function(){moveOrd(u,i+1)};
+      var sp=el('span','ordsp');
+      row.appendChild(hd);row.appendChild(nm);row.appendChild(gp);row.appendChild(sp);row.appendChild(up);row.appendChild(dn);
+      hd.onpointerdown=function(ev){
+        ev.preventDefault();ordDrag=true;row.classList.add('dragging');
+        try{hd.setPointerCapture(ev.pointerId)}catch(e){}
+        hd.onpointermove=function(e2){
+          var rows=[].slice.call(wrap.children).filter(function(r){return r!==row}),before=null;
+          for(var k=0;k<rows.length;k++){var rc=rows[k].getBoundingClientRect();if(e2.clientY<rc.top+rc.height/2){before=rows[k];break}}
+          if(before)wrap.insertBefore(row,before);else wrap.appendChild(row);
+        };
+        var end=function(){
+          hd.onpointermove=null;hd.onpointerup=null;hd.onpointercancel=null;
+          row.classList.remove('dragging');ordDrag=false;
+          var l=[].slice.call(wrap.children).map(function(r){return r.dataset.u});
+          if(JSON.stringify(l)!==JSON.stringify(ordIds())){ordWork=l;queueOrder()}
+          drawOrd();
+        };
+        hd.onpointerup=end;hd.onpointercancel=end;
+      };
+      wrap.appendChild(row);
+    });
+  }
+  function renderOrdMgr(){
+    if(ordDrag||!$('ord-mgr'))return;
+    var ids=ordIds(),sg=JSON.stringify([ids,ids.map(nameOf)]);
+    if(sigs.o===sg)return;drawOrd();
   }
   var KINDS={site:'案場趕工',delay:'車程延誤',remote:'外地案場'};
   function otEndTxt(o){
@@ -1680,7 +1752,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     if(!mUnlocked)return;
     renderDash();if(mSub==='stats')renderStats();
     if(document.activeElement!==$('std-end'))$('std-end').value=STD();
-    refreshBackfill();updateBfHint();renderSitesAdmin();renderGroupMgr();
+    refreshBackfill();updateBfHint();renderSitesAdmin();renderGroupMgr();renderOrdMgr();
 
     var sigQ=JSON.stringify([pend.map(function(p){return p.id+(p.r.endTime||'')+(p.r.edited||'')+(p.r.t3||'')}),S.hr,S.members,S.settings]);
     if(sigs.q!==sigQ){
@@ -1748,7 +1820,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     });
     if(!shown)d.appendChild(el('p','empty','還沒有處理紀錄。'));
 
-    var sigS=JSON.stringify([S.members,R,S.hr,S.ot,S.decisions,S.pay,T,S.settings&&S.settings.groups]);
+    var sigS=JSON.stringify([S.members,R,S.hr,S.ot,S.decisions,S.pay,T,S.settings&&S.settings.groups,S.settings&&S.settings.order]);
     if(sigs.s!==sigS){
       sigs.s=sigS;
       var st=$('staff');st.textContent='';
@@ -2131,7 +2203,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       var rc=el('button','glink','不是我？換一個名字');rc.type='button';rc.onclick=function(){lsSet('skyink_w',null);saved=null;gSig.w='';renderGate()};box.appendChild(rc);
       return;
     }
-    var ids=Object.keys(R).sort(function(a,b){return (R[a].group+R[a].name).localeCompare(R[b].group+R[b].name,'zh-Hant')});
+    var ids=Object.keys(R).sort(function(a,b){var oa=R[a].ord,ob=R[b].ord;if(typeof oa==='number'&&typeof ob==='number'&&oa!==ob)return oa-ob;return (R[a].group+R[a].name).localeCompare(R[b].group+R[b].name,'zh-Hant')});
     $('g-wmsg').textContent=ids.length?'請選擇你的名字':'還沒有師傅資料。請主管先建立人員。';
     ids.forEach(function(m){
       var b=el('button','gbtn alt sm');b.type='button';b.textContent=R[m].name+'（'+GL[R[m].group]+'）';
