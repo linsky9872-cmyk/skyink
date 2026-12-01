@@ -387,7 +387,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       </form>
     </div>
     <div id="m-body" hidden>
-      <div class="m-bar"><b>主管（小精靈）</b><button class="btn ghost small" id="m-lockbtn" type="button">鎖定</button></div>
+      <div class="m-bar"><b>主管</b><button class="btn ghost small" id="m-lockbtn" type="button">鎖定</button></div>
       <div class="subnav" id="m-sub">
         <button class="pill" type="button" data-sub="dash" aria-pressed="true">儀表板</button>
         <button class="pill" type="button" data-sub="review" id="sub-review" aria-pressed="false">審核</button>
@@ -511,7 +511,10 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       <button class="btn small" id="std-save" type="button" style="justify-self:start">儲存</button>
     </div>
     </details>
-    <details class="sec"><summary>變更主管密碼</summary>
+    <details class="sec" id="adm-sec" hidden><summary>主管帳號管理（只有主帳號看得到）</summary>
+    <div class="card" id="adm-mgr"></div>
+    </details>
+    <details class="sec"><summary>變更我的密碼</summary>
     <form class="card" id="pw-form">
       <label>目前密碼<input id="pw-old" type="password" autocomplete="current-password" required></label>
       <label>新密碼（至少 6 個字元）<input id="pw-new" type="password" autocomplete="new-password" required></label>
@@ -571,6 +574,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     <div id="g-admin" hidden style="display:grid;gap:12px">
       <p class="ghint" id="g-amsg"></p>
       <form id="g-aform" style="display:grid;gap:12px">
+        <label id="g-aid-wrap" hidden>主管帳號<select id="g-aid"></select></label>
         <label>主管密碼<input id="g-pw" type="password" autocomplete="current-password" required></label>
         
         <button class="gbtn" type="submit" id="g-abtn">進入</button>
@@ -1524,7 +1528,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var locked=!mUnlocked;
     $('m-lock').hidden=!locked;$('m-body').hidden=locked;
     if(!locked)return;
-    $('lk-who').textContent='主管（小精靈）';
+    $('lk-who').textContent='主管'+(meAdm&&meAdm.name?'（'+meAdm.name+'）':'');
     var st=mLockState;
     $('lk-pw2-wrap').hidden=st!=='unset';$('lk-pw2').required=st==='unset';
     $('lk-msg').textContent=st==='loading'?'讀取中…':st==='error'?'無法讀取密碼設定，請重新整理頁面。':st==='unset'?'第一次使用，請設定主管密碼（至少 6 個字元）。':'請輸入主管密碼。';
@@ -1727,6 +1731,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       var it=el('div','item'),top=el('div','top');
       top.appendChild(el('div','main',x.kind==='leave'?(nameOf(r.uid)+' · '+leaveLine(r)):('加班 · '+nice(r.date)+' · '+crewNames(r))));
       top.appendChild(chip(x.status));it.appendChild(top);
+      if(x.mgr)it.appendChild(el('div','sub','由 '+x.mgr+' 處理'));
       var a=el('div','acts'),b=el('button','btn ghost small','改回待審');b.type='button';
       b.onclick=function(){db.collection('decisions').doc(x.id).delete().then(function(){toast('已改回待審')}).catch(fail)};a.appendChild(b);
       a.appendChild(trashBtn(function(){if(x.kind==='leave')delLeave(x.id);else delOt(x.id)},'刪除這筆'));
@@ -1835,7 +1840,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   var R={},rosterReady=false;
   function loadRoster(){
     return rpc('roster',{}).then(function(list){
-      R={};list.forEach(function(m){R[m.id]=m;if(m.group&&m.groupName)GLx[m.group]=m.groupName});rosterReady=true;gSig.w='';schedule();
+      R={};list.forEach(function(m){R[m.id]=m;if(m.group&&m.groupName)GLx[m.group]=m.groupName});
+      rpc('adminRoster',{}).then(function(l){ADM=Array.isArray(l)?l:[];renderGateAdmin()}).catch(function(){ADM=[]});rosterReady=true;gSig.w='';schedule();
     }).catch(function(e){rosterReady=false;$('g-loading').textContent=(e&&e.message)||'連線失敗，請檢查網路後重新整理。';throw e});
   }
   function syncMe(){}
@@ -2093,6 +2099,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
   function lsSet(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
   var pickMid=null;
+  var ADM=[],meAdm=null; // 主管帳號清單（登入前顯示用）／目前登入的主管
   function renderGate(){
     var g=$('gate');g.hidden=entered;if(entered)return;
     if(!gSig.logo){gSig.logo=1;$('g-logo').innerHTML=LOGO_SVG}
@@ -2127,8 +2134,14 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     });
   }
   function renderGateAdmin(){
+    var wrap=$('g-aid-wrap'),sel=$('g-aid');
+    var cur=sel.value||lsGet('skyink_aid')||'';
+    sel.textContent='';
+    ADM.forEach(function(a){var o=el('option',null,a.name);o.value=a.id;sel.appendChild(o)});
+    if(cur&&ADM.some(function(a){return a.id===cur}))sel.value=cur;
+    wrap.hidden=ADM.length<2;
     $('g-aform').hidden=false;
-    $('g-amsg').textContent='請輸入主管密碼。';$('g-abtn').textContent='進入';
+    $('g-amsg').textContent=ADM.length>1?'請選擇主管帳號並輸入密碼。':'請輸入主管密碼。';$('g-abtn').textContent='進入';
   }
   var pmDone=null,pmForced=false;
   function showPinMod(forced,oldPin,done){
@@ -2169,6 +2182,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   $('g-chpin').onclick=function(){showPinMod(false,'',null)};
   function afterLogin(role,mid,token){
     $('g-chpin').hidden=role!=='worker';
+    var mb=document.querySelector('.m-bar b');if(mb)mb.textContent=(role==='admin'&&meAdm&&meAdm.name)?'主管（'+meAdm.name+'）':'主管';
+    $('adm-sec').hidden=!(role==='admin'&&meAdm&&meAdm.main);
     authToken=token;uid=mid||null;canAdmin=role==='admin';loginId=mid||'admin';
     mUnlocked=canAdmin;lastAct=Date.now();
     vers={};poll();startPolling();
@@ -2185,7 +2200,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     stopPolling();$('pinmod').hidden=true;$('g-chpin').hidden=true;
     var t=authToken,wasAdmin=canAdmin;
     if(wasAdmin&&t){try{rpc('logout',{})}catch(e){}}
-    authToken=null;uid=null;canAdmin=false;isAdmin=false;mUnlocked=false;loginId=null;
+    authToken=null;uid=null;canAdmin=false;isAdmin=false;mUnlocked=false;loginId=null;meAdm=null;$('adm-sec').hidden=true;$('adm-sec').open=false;
     COLS.forEach(function(c){STORE[c]={};notify(c)});vers={};
     document.body.classList.remove('mgr');
   }
@@ -2211,8 +2226,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     ev.preventDefault();$('g-err').hidden=true;
     var btn=$('g-abtn');btn.disabled=true;btn.textContent='登入中…';
     authToken=null;
-    rpc('loginAdmin',{password:$('g-pw').value}).then(function(r){
-      $('g-pw').value='';afterLogin('admin',null,r.token);
+    rpc('loginAdmin',{aid:$('g-aid').value||undefined,password:$('g-pw').value}).then(function(r){
+      $('g-pw').value='';meAdm={aid:r.aid||'',name:r.name||'',main:!!r.main};if(r.aid)lsSet('skyink_aid',r.aid);afterLogin('admin',null,r.token);
     }).catch(function(e){gErr((e&&e.message)||'登入失敗，請稍後再試。')})
       .then(function(){btn.disabled=false;btn.textContent='進入'});
   };
@@ -2533,6 +2548,67 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     try{navigator.clipboard.writeText(txt).then(function(){toast('已複製摘要')},fallback)}catch(e){fallback()}
   };
   $('m-lockbtn').onclick=function(){showGateOut('home')};
+  function loadAdminMgr(){
+    var box=$('adm-mgr');if(!box||!meAdm||!meAdm.main)return;
+    box.textContent='';box.appendChild(el('p','hint','讀取中…'));
+    rpc('adminList',{}).then(renderAdminMgr).catch(function(e){box.textContent='';box.appendChild(el('p','hint',(e&&e.message)||'讀取失敗，請重新整理。'))});
+  }
+  function renderAdminMgr(list){
+    var box=$('adm-mgr');box.textContent='';
+    var ROW='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px';
+    list.forEach(function(a){
+      var wrap=el('div');wrap.style.cssText='border-bottom:1px solid var(--line);padding:0 0 10px;margin:0 0 12px';
+      var r1=el('div');r1.style.cssText=ROW;
+      var tag=el('span','chip grp'+(a.main?'':'B'),a.main?'主帳號':'主管');
+      var nm=el('input');nm.type='text';nm.value=a.name;nm.maxLength=12;nm.setAttribute('aria-label','主管名稱');nm.style.cssText='flex:1;min-width:110px';
+      var sv=el('button','btn small','儲存名稱');sv.type='button';
+      sv.onclick=function(){
+        var v=nm.value.trim();
+        if(!v){toast('名稱不能空白');return}
+        if(v===a.name){toast('名稱沒有變');return}
+        sv.disabled=true;
+        rpc('adminRename',{aid:a.id,name:v}).then(function(l){
+          if(meAdm&&a.id===meAdm.aid){meAdm.name=v;var mb=document.querySelector('.m-bar b');if(mb)mb.textContent='主管（'+v+'）'}
+          toast('已改名為「'+v+'」');renderAdminMgr(l);
+        }).catch(fail).then(function(){sv.disabled=false});
+      };
+      r1.appendChild(tag);r1.appendChild(nm);r1.appendChild(sv);wrap.appendChild(r1);
+      if(!a.main){
+        var r2=el('div');r2.style.cssText=ROW;
+        var pw=el('input');pw.type='password';pw.placeholder='新密碼（至少 6 個字元）';pw.autocomplete='new-password';pw.style.cssText='flex:1;min-width:110px';pw.setAttribute('aria-label','新密碼');
+        var rs=el('button','btn small','重設密碼');rs.type='button';
+        rs.onclick=function(){
+          var v=pw.value;
+          if(v.length<6){toast('新密碼至少 6 個字元');return}
+          rs.disabled=true;
+          rpc('adminReset',{aid:a.id,pw:v}).then(function(l){toast('已重設「'+a.name+'」的密碼，他已登入的裝置都會登出');renderAdminMgr(l)}).catch(fail).then(function(){rs.disabled=false});
+        };
+        var rm=el('button','btn bad small','刪除');rm.type='button';var armed=false;
+        rm.onclick=function(){
+          if(!armed){armed=true;rm.textContent='再按一次確定刪除';setTimeout(function(){armed=false;rm.textContent='刪除'},4000);return}
+          rm.disabled=true;
+          rpc('adminRemove',{aid:a.id}).then(function(l){toast('已刪除「'+a.name+'」');renderAdminMgr(l)}).catch(fail).then(function(){rm.disabled=false});
+        };
+        r2.appendChild(pw);r2.appendChild(rs);r2.appendChild(rm);wrap.appendChild(r2);
+      }
+      box.appendChild(wrap);
+    });
+    var add=el('div');add.style.cssText='display:grid;gap:8px';
+    add.appendChild(el('b',null,'新增主管'));
+    var an=el('input');an.type='text';an.maxLength=12;an.placeholder='名稱，例如 王主任';an.setAttribute('aria-label','新主管名稱');
+    var ap=el('input');ap.type='password';ap.placeholder='登入密碼（至少 6 個字元）';ap.autocomplete='new-password';ap.setAttribute('aria-label','新主管密碼');
+    var ab=el('button','btn small','＋ 新增主管');ab.type='button';ab.style.justifySelf='start';
+    ab.onclick=function(){
+      var n=an.value.trim();
+      if(!n){toast('請輸入名稱');return}
+      if(ap.value.length<6){toast('密碼至少 6 個字元');return}
+      ab.disabled=true;
+      rpc('adminAdd',{name:n,pw:ap.value}).then(function(l){toast('已新增「'+n+'」，請私下把密碼告訴他');renderAdminMgr(l)}).catch(fail).then(function(){ab.disabled=false});
+    };
+    add.appendChild(an);add.appendChild(ap);add.appendChild(ab);box.appendChild(add);
+    box.appendChild(el('p','hint','其他主管只能修改自己的密碼，看不到這個區塊。刪除主管或重設他的密碼，會讓他已登入的裝置全部登出。'));
+  }
+  $('adm-sec').addEventListener('toggle',function(){if(this.open)loadAdminMgr()});
   $('pw-form').onsubmit=function(ev){
     ev.preventDefault();
     var n1=$('pw-new').value;
