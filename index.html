@@ -1891,6 +1891,19 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         rb2.onclick=function(){if(!rArm){rArm=true;rb2.textContent='再按一次確認停用';return}rpc('revokeLink',{mid:u}).then(function(){toast('已停用連結');return loadRoster()}).catch(fail)};
         lkRow.appendChild(gb);lkRow.appendChild(cpb);if(R[u]&&R[u].hasLink){lkRow.appendChild(nb);lkRow.appendChild(rb2)}
         lkBox.appendChild(lkRow);lkBox.appendChild(lkOut);row.appendChild(lkBox);
+        if(hp&&meAdm&&meAdm.main){
+          var vr=el('div');vr.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0';
+          var vb=el('button','btn ghost small','查看目前 PIN');vb.type='button';var vo=el('b');vo.style.cssText='font-size:18px;letter-spacing:.15em';
+          vb.onclick=function(){
+            if(vo.textContent){vo.textContent='';vb.textContent='查看目前 PIN';return}
+            vb.disabled=true;
+            rpc('showPin',{mid:u}).then(function(r){
+              if(r&&r.pin){vo.textContent=r.pin;vb.textContent='隱藏'}
+              else toast('看不到：PIN 是設定前建立、或師傅已自己改過。需要的話請重設一次')
+            }).catch(fail).then(function(){vb.disabled=false});
+          };
+          vr.appendChild(vb);vr.appendChild(vo);row.appendChild(vr);
+        }
         var pl=el('label',null,'預設 PIN（4 到 8 位數字；師傅第一次登入要自己改。重設會讓他的手機重新登入並再改一次）'),pi=el('input');
         pi.type='text';pi.inputMode='numeric';pi.autocomplete='off';pi.placeholder=hp?'輸入新 PIN 以重設':'輸入 PIN';
         var pb=el('button','btn ghost small',hp?'重設 PIN':'設定 PIN');pb.type='button';pb.style.marginTop='6px';
