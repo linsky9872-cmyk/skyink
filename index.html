@@ -532,6 +532,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     <label>再輸入一次新 PIN<input id="pm-new2" type="password" inputmode="numeric" autocomplete="off" required></label>
     <p class="pm-err" id="pm-err" hidden></p>
     <button class="pm-btn" type="submit" id="pm-ok">確定修改</button>
+    <button class="pm-link" type="button" id="pm-keep" hidden>維持目前 PIN，直接進入</button>
     <button class="pm-link" type="button" id="pm-cancel">取消</button>
   </form>
 </div>
@@ -2104,14 +2105,22 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   var pmDone=null,pmForced=false;
   function showPinMod(forced,oldPin,done){
     pmForced=forced;pmDone=done||null;
-    $('pm-title').textContent=forced?'請先設定自己的 PIN':'修改 PIN';
-    $('pm-hint').textContent=forced?'目前是主管給的預設 PIN，請改成只有你知道的號碼。':'';
+    $('pm-title').textContent=forced?'要設定自己的 PIN 嗎？':'修改 PIN';
+    $('pm-hint').textContent=forced?'目前是主管給的預設 PIN。你可以改成只有你知道的號碼，也可以維持目前的 PIN 直接進入。':'';
     $('pm-old').value=oldPin||'';$('pm-old').parentNode.hidden=!!oldPin;
     $('pm-new').value='';$('pm-new2').value='';$('pm-err').hidden=true;
-    $('pm-cancel').textContent=forced?'登出':'取消';
+    $('pm-cancel').textContent=forced?'登出':'取消';$('pm-keep').hidden=!forced;
     $('pinmod').hidden=false;
     setTimeout(function(){try{(oldPin?$('pm-new'):$('pm-old')).focus()}catch(e){}},50);
   }
+  $('pm-keep').onclick=function(){
+    var kb=$('pm-keep');kb.disabled=true;
+    rpc('keepPin',{}).then(function(){
+      $('pinmod').hidden=true;toast('已維持目前的 PIN');
+      var d=pmDone;pmDone=null;if(d)d();
+    }).catch(function(e){var pe=$('pm-err');pe.textContent=(e&&e.message)||'操作失敗，請稍後再試。';pe.hidden=false})
+      .then(function(){kb.disabled=false});
+  };
   $('pm-cancel').onclick=function(){
     $('pinmod').hidden=true;
     if(pmForced){lsSet('skyink_w',null);saved=null;showGateOut('home')}
