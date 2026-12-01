@@ -117,7 +117,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .ordrow{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--line);background:var(--surface)}
 .ordrow:last-child{border-bottom:0}
 .ordrow .ordsp{flex:1}
-.ordh{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:20px;line-height:1;padding:6px 8px;color:var(--muted)}
+.ordh{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-6px 0 -6px -6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:24px;line-height:1;color:var(--muted)}
 .ordrow.dragging{background:var(--accent-tint);box-shadow:0 2px 10px rgba(0,0,0,.18);border-radius:8px}
 .ordrow .btn{min-width:38px}
 details.staff>summary{list-style:none;cursor:pointer;display:grid;gap:5px}
@@ -683,16 +683,12 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     ordTimer=setTimeout(function(){
       var list=ordWork&&ordWork.slice();if(!list||!db)return;
       db.doc('settings/main').set(Object.assign({},S.settings,{order:list})).then(function(){
-        ordWork=null;Object.keys(sigs).forEach(function(k){delete sigs[k]});
+        ordWork=null;var so=sigs.o;Object.keys(sigs).forEach(function(k){delete sigs[k]});sigs.o=so;
         loadRoster().catch(function(){});schedule();toast('順序已儲存');
       }).catch(function(e){ordWork=null;delete sigs.o;fail(e);renderOrdMgr()});
-    },500);
+    },700);
   }
-  function moveOrd(u,to){
-    var l=ordIds().slice(),i=l.indexOf(u);
-    if(i<0||to<0||to>=l.length||to===i)return;
-    l.splice(i,1);l.splice(to,0,u);ordWork=l;drawOrd();queueOrder();
-  }
+  function refreshOrdBtns(wrap){var ch=[].slice.call(wrap.children);ch.forEach(function(r,i){r._up.disabled=i===0;r._dn.disabled=i===ch.length-1})}
   function drawOrd(){
     var box=$('ord-mgr');if(!box)return;
     var ids=ordIds();sigs.o=JSON.stringify([ids,ids.map(nameOf)]);
@@ -700,33 +696,41 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     if(!ids.length){box.appendChild(el('p','hint','還沒有師傅資料。'));return}
     box.appendChild(el('p','hint','按住左邊的「⠿」上下拖曳，或按 ▲▼ 移動。這個順序會套用到全部有師傅名字的名單（看板、日曆、摘要、匯出、登入頁）。'));
     var wrap=el('div');box.appendChild(wrap);
-    ids.forEach(function(u,i){
+    function commit(){
+      ordWork=[].slice.call(wrap.children).map(function(r){return r.dataset.u});
+      sigs.o=JSON.stringify([ordWork,ordWork.map(nameOf)]);
+      refreshOrdBtns(wrap);queueOrder();
+    }
+    ids.forEach(function(u){
       var row=el('div','ordrow');row.dataset.u=u;
       var hd=el('span','ordh','⠿');hd.title='拖曳排序';hd.setAttribute('aria-label','拖曳排序');
       var nm=el('b',null,nameOf(u));var gp=el('span',grpCls(groupOf(u)),GL[groupOf(u)]);
-      var up=el('button','btn ghost small','▲');up.type='button';up.setAttribute('aria-label','上移');up.disabled=i===0;up.onclick=function(){moveOrd(u,i-1)};
-      var dn=el('button','btn ghost small','▼');dn.type='button';dn.setAttribute('aria-label','下移');dn.disabled=i===ids.length-1;dn.onclick=function(){moveOrd(u,i+1)};
-      var sp=el('span','ordsp');
-      row.appendChild(hd);row.appendChild(nm);row.appendChild(gp);row.appendChild(sp);row.appendChild(up);row.appendChild(dn);
+      var up=el('button','btn ghost small','▲');up.type='button';up.setAttribute('aria-label','上移');
+      var dn=el('button','btn ghost small','▼');dn.type='button';dn.setAttribute('aria-label','下移');
+      up.onclick=function(){var p=row.previousElementSibling;if(p){wrap.insertBefore(row,p);commit()}};
+      dn.onclick=function(){var n=row.nextElementSibling;if(n){wrap.insertBefore(n,row);commit()}};
+      row._up=up;row._dn=dn;
+      row.appendChild(hd);row.appendChild(nm);row.appendChild(gp);row.appendChild(el('span','ordsp'));row.appendChild(up);row.appendChild(dn);
       hd.onpointerdown=function(ev){
+        if(ev.button&&ev.button!==0)return;
         ev.preventDefault();ordDrag=true;row.classList.add('dragging');
+        var before0=[].slice.call(wrap.children).map(function(r){return r.dataset.u}).join();
         try{hd.setPointerCapture(ev.pointerId)}catch(e){}
         hd.onpointermove=function(e2){
-          var rows=[].slice.call(wrap.children).filter(function(r){return r!==row}),before=null;
-          for(var k=0;k<rows.length;k++){var rc=rows[k].getBoundingClientRect();if(e2.clientY<rc.top+rc.height/2){before=rows[k];break}}
-          if(before)wrap.insertBefore(row,before);else wrap.appendChild(row);
+          var rows=[].slice.call(wrap.children).filter(function(r){return r!==row}),nb=null;
+          for(var k=0;k<rows.length;k++){var rc=rows[k].getBoundingClientRect();if(e2.clientY<rc.top+rc.height/2){nb=rows[k];break}}
+          if(nb){if(row.nextElementSibling!==nb)wrap.insertBefore(row,nb)}else if(wrap.lastElementChild!==row)wrap.appendChild(row);
         };
         var end=function(){
           hd.onpointermove=null;hd.onpointerup=null;hd.onpointercancel=null;
           row.classList.remove('dragging');ordDrag=false;
-          var l=[].slice.call(wrap.children).map(function(r){return r.dataset.u});
-          if(JSON.stringify(l)!==JSON.stringify(ordIds())){ordWork=l;queueOrder()}
-          drawOrd();
+          if([].slice.call(wrap.children).map(function(r){return r.dataset.u}).join()!==before0)commit();
         };
         hd.onpointerup=end;hd.onpointercancel=end;
       };
       wrap.appendChild(row);
     });
+    refreshOrdBtns(wrap);
   }
   function renderOrdMgr(){
     if(ordDrag||!$('ord-mgr'))return;
