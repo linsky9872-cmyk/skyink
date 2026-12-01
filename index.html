@@ -1807,7 +1807,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function loadRoster(){
     return rpc('roster',{}).then(function(list){
       R={};list.forEach(function(m){R[m.id]=m});rosterReady=true;gSig.w='';schedule();
-    }).catch(function(e){rosterReady=false;$('g-loading').textContent='連線失敗，請檢查網路後重新整理。';throw e});
+    }).catch(function(e){rosterReady=false;$('g-loading').textContent=(e&&e.message)||'連線失敗，請檢查網路後重新整理。';throw e});
   }
   function syncMe(){}
   function tryAutoClaim(){}
@@ -2469,7 +2469,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function rpc(fn,args){
     return fetch(window.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args||{},token:authToken||''}),redirect:'follow'})
       .then(function(resp){if(!resp.ok)throw new Error('HTTP '+resp.status);return resp.json()})
-      .catch(function(err){var e=new Error('連線失敗，請檢查網路後再試。');e.code='network';throw e})
+      .catch(function(err){var e=new Error('連線失敗，請檢查網路後重新整理。（'+String(err&&err.message||err).slice(0,80)+'）');e.code='network';throw e})
       .then(function(r){
         if(r&&r.ok)return r.data;
         var e=new Error((r&&r.message)||'錯誤');e.code=(r&&r.error)||'server_error';
