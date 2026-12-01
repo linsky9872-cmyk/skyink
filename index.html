@@ -75,6 +75,14 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .chip.bad{background:var(--bad-tint);color:var(--bad)}
 .chip.grp{background:var(--accent-tint);color:var(--accent)}
 .chip.grpB{background:var(--amber-tint);color:var(--amber)}
+.chip.grpC{background:var(--ok-tint);color:var(--ok)}
+.chip.grpD{background:#e4ecf7;color:#2b4c80}
+.chip.grpE{background:#ece6f5;color:#5a3f8a}
+.chip.grpF{background:#e0f1f0;color:#1f6b66}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip.grpD{background:#1e2a3d;color:#8fb2e8}:root:not([data-theme="light"]) .chip.grpE{background:#2a2338;color:#b8a2e0}:root:not([data-theme="light"]) .chip.grpF{background:#17302f;color:#7fd0ca}}
+:root[data-theme="dark"] .chip.grpD{background:#1e2a3d;color:#8fb2e8}
+:root[data-theme="dark"] .chip.grpE{background:#2a2338;color:#b8a2e0}
+:root[data-theme="dark"] .chip.grpF{background:#17302f;color:#7fd0ca}
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
 .bal{display:grid;gap:8px}
 .bal .big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -466,6 +474,9 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     <div class="card" id="pp-sum"></div>
     <h2>師傅一覽（點開可編輯）</h2>
     <div class="card" id="staff"></div>
+    <details class="sec"><summary>組別管理（新增、改名、刪除）</summary>
+    <div class="card" id="grp-mgr"></div>
+    </details>
     <details class="sec"><summary>＋ 建立師傅資料</summary>
     <form class="card" id="add-form">
       <div class="row2">
@@ -595,7 +606,14 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function weekdayHours(a,b){if(!a||!b||b<a)return 0;var n=0,c=a,g=0;while(c<=b&&g<400){var w=parse(c).getUTCDay();if(w>=1&&w<=5)n++;c=addDays(c,1);g++}return n*8}
   function fh(n){return (Math.round(n*10)/10).toString()}
   function toMin(t){var p=String(t).split(':');return (Number(p[0])||0)*60+(Number(p[1])||0)}
-  var GL={A:'A 組',B:'B 組'};
+  var GLx={};
+  var DEF_GROUPS=[{id:'A',name:'A 組',c:0},{id:'B',name:'B 組',c:1}];
+  var GL=new Proxy({},{get:function(t,k){
+    if(typeof k!=='string')return undefined;
+    var sg=S.settings&&Array.isArray(S.settings.groups)?S.settings.groups:null;
+    if(sg){for(var i=0;i<sg.length;i++)if(sg[i]&&sg[i].id===k&&sg[i].name)return sg[i].name}
+    return GLx[k]||(k+' 組');
+  }});
 
   var T=todayStr();
   $('today-label').textContent=nice(T);
@@ -608,7 +626,17 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 
   function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2600)}
   function nameOf(u){return (S.members[u]&&S.members[u].name)||'已移除'}
-  function groupOf(u){return (S.members[u]&&S.members[u].group)||'A'}
+  function groupOf(u){return (S.members[u]&&S.members[u].group)||groupIds()[0]||'A'}
+  function groupList(){
+    var sg=S.settings&&Array.isArray(S.settings.groups)&&S.settings.groups.length?S.settings.groups:DEF_GROUPS;
+    var seen={},out=[];
+    sg.forEach(function(g){if(g&&g.id&&!seen[g.id]){seen[g.id]=1;out.push({id:String(g.id),name:g.name||(g.id+' 組'),c:(typeof g.c==='number'?g.c:out.length)})}});
+    Object.keys(S.members||{}).forEach(function(u){var gid=S.members[u]&&S.members[u].group;if(gid&&!seen[gid]){seen[gid]=1;out.push({id:gid,name:GL[gid],c:out.length})}});
+    return out;
+  }
+  function groupIds(){return groupList().map(function(g){return g.id})}
+  function gIdx(id){return groupIds().indexOf(id)}
+  function grpCls(g){var l=groupList(),c=0;for(var i=0;i<l.length;i++)if(l[i].id===g){c=l[i].c;break}return 'chip grp'+['','B','C','D','E','F'][((c%6)+6)%6]}
   function decisionOf(id){return S.decisions[id]||null}
   function statusOf(id){var d=decisionOf(id);return d?d.status:'pending'}
   function chip(st){var c=el('span','chip',st==='approved'?'已核准':st==='rejected'?'已駁回':'待審');c.classList.add(st==='approved'?'ok':st==='rejected'?'bad':'pending');return c}
@@ -618,7 +646,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function byOf(r){return r.by||r.uid}
   function sortedMembers(){
     return Object.keys(S.members).sort(function(a,b){
-      var ga=groupOf(a),gb=groupOf(b);if(ga!==gb)return ga<gb?-1:1;return nameOf(a).localeCompare(nameOf(b),'zh-Hant')});
+      var ga=gIdx(groupOf(a)),gb=gIdx(groupOf(b));if(ga!==gb)return ga-gb;return nameOf(a).localeCompare(nameOf(b),'zh-Hant')});
   }
   var KINDS={site:'案場趕工',delay:'車程延誤',remote:'外地案場'};
   function otEndTxt(o){
@@ -775,7 +803,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         if(S.members[uid])ids.forEach(function(u){if(groupOf(u)===groupOf(uid)&&!blocked(u))sel[u]=true});
       }
       var q=el('div','pills');q.style.marginBottom='8px';
-      ['A','B'].forEach(function(g){
+      groupIds().forEach(function(g){
         var gm=ids.filter(function(u){return groupOf(u)===g&&!blocked(u)});if(!gm.length)return;
         var b=el('button','pill quick',GL[g]+'整組（'+gm.length+'）');b.type='button';
         b.onclick=function(){var all=gm.every(function(u){return sel[u]});gm.forEach(function(u){sel[u]=!all});render()};
@@ -936,10 +964,10 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var reps=Object.keys(S.reports).map(function(id){return Object.assign({id:id},S.reports[id])})
       .filter(function(r){return r.date===T||!r.endTime}).sort(function(a,c){return (a.at||'')<(c.at||'')?-1:1});
     var otT=Object.keys(S.ot).map(function(id){return S.ot[id]}).filter(function(o){return o.date===T});
-    ['A','B'].forEach(function(g){
+    groupIds().forEach(function(g){
       var ms=ids.filter(function(u){return groupOf(u)===g});
       var head=el('div','grp-head');
-      head.appendChild(el('span','chip grp'+(g==='B'?'B':''),GL[g]));head.appendChild(el('span','hint',ms.length+' 人'));
+      head.appendChild(el('span',grpCls(g),GL[g]));head.appendChild(el('span','hint',ms.length+' 人'));
       b.appendChild(head);
       if(!ms.length){b.appendChild(el('p','empty','這組還沒有人。'));return}
       var st=el('div','stats');
@@ -1141,7 +1169,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     arr.forEach(function(l){
       var it=el('div','item'),top=el('div','top');
       top.appendChild(el('div','main',nameOf(l.uid)+' · '+l.type));
-      top.appendChild(el('span','chip grp'+(groupOf(l.uid)==='B'?'B':''),GL[groupOf(l.uid)]));
+      top.appendChild(el('span',grpCls(groupOf(l.uid)),GL[groupOf(l.uid)]));
       it.appendChild(top);it.appendChild(el('div','sub',leaveSpan(l)+' · '+fh(Number(l.hours))+' 小時'));
       c.appendChild(it);
     });
@@ -1351,7 +1379,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       var it=el('div','item'),top=el('div','top');
       top.appendChild(el('div','main',nameOf(l.uid)+' · '+l.type+(partTxt(l.part)?'（'+partTxt(l.part)+'）':'')));
       var r=el('div');r.style.display='flex';r.style.gap='6px';
-      r.appendChild(el('span','chip grp'+(groupOf(l.uid)==='B'?'B':''),GL[groupOf(l.uid)]));
+      r.appendChild(el('span',grpCls(groupOf(l.uid)),GL[groupOf(l.uid)]));
       if(l.st==='pending')r.appendChild(chip('pending'));
       top.appendChild(r);it.appendChild(top);
       if(l.end!==l.start)it.appendChild(el('div','sub',nice(l.start)+' – '+nice(l.end)));
@@ -1580,7 +1608,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     ids.forEach(function(u){
       var r=rows[u],bl=balanceOf(u),cur=bl&&bl.cur;
       var c=el('div','card pcard'),top=el('div','top');top.style.display='flex';top.style.justifyContent='space-between';top.style.alignItems='center';
-      top.appendChild(el('b',null,nameOf(u)));top.appendChild(el('span','chip grp'+(groupOf(u)==='B'?'B':''),GL[groupOf(u)]));c.appendChild(top);
+      top.appendChild(el('b',null,nameOf(u)));top.appendChild(el('span',grpCls(groupOf(u)),GL[groupOf(u)]));c.appendChild(top);
       var nums=el('div','nums');
       function num(k,v){var d=el('div');d.appendChild(document.createTextNode(k));d.appendChild(el('b',null,v));nums.appendChild(d)}
       num('請假（小時）',fh(r.lvH));num('加班（次）',String(r.otH));num('特休剩餘（小時）',cur?fh(cur.remain):'—');
@@ -1639,7 +1667,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     if(!mUnlocked)return;
     renderDash();if(mSub==='stats')renderStats();
     if(document.activeElement!==$('std-end'))$('std-end').value=STD();
-    refreshBackfill();updateBfHint();renderSitesAdmin();
+    refreshBackfill();updateBfHint();renderSitesAdmin();renderGroupMgr();
 
     var sigQ=JSON.stringify([pend.map(function(p){return p.id+(p.r.endTime||'')+(p.r.edited||'')+(p.r.t3||'')}),S.hr,S.members,S.settings]);
     if(sigs.q!==sigQ){
@@ -1650,7 +1678,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         var r=p.r,it=el('div','item'),top=el('div','top');
         var who=p.kind==='leave'?nameOf(r.uid):crewNames(r);
         top.appendChild(el('div','main',(p.kind==='leave'?'請假｜':'加班｜')+who));
-        if(p.kind==='leave')top.appendChild(el('span','chip grp'+(groupOf(r.uid)==='B'?'B':''),GL[groupOf(r.uid)]));
+        if(p.kind==='leave')top.appendChild(el('span',grpCls(groupOf(r.uid)),GL[groupOf(r.uid)]));
         it.appendChild(top);
         if(r.edited)it.appendChild(el('div','sub','申請人修改過這筆申請'));
         var ready=true,defHours=Number(r.hours)||0;
@@ -1706,7 +1734,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     });
     if(!shown)d.appendChild(el('p','empty','還沒有處理紀錄。'));
 
-    var sigS=JSON.stringify([S.members,R,S.hr,S.ot,S.decisions,S.pay,T]);
+    var sigS=JSON.stringify([S.members,R,S.hr,S.ot,S.decisions,S.pay,T,S.settings&&S.settings.groups]);
     if(sigs.s!==sigS){
       sigs.s=sigS;
       var st=$('staff');st.textContent='';
@@ -1723,7 +1751,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         row.open=!!openStaff[u];row.ontoggle=function(){openStaff[u]=row.open};
         var hp=R[u]&&R[u].hasPin,cur=bl&&bl.cur,hasPay=payTotal(u)>0;
         var smy=el('summary'),sl=el('div','sl'),nl=el('div');nl.appendChild(el('b',null,nameOf(u)));nl.appendChild(document.createTextNode(' '));
-        nl.appendChild(el('span','chip grp'+(groupOf(u)==='B'?'B':''),GL[groupOf(u)]));
+        nl.appendChild(el('span',grpCls(groupOf(u)),GL[groupOf(u)]));
         sl.appendChild(nl);sl.appendChild(el('span','arr','▶'));smy.appendChild(sl);
         var ch=el('div','chips');
         ch.appendChild(el('span','chip '+(hp?'ok':'pending'),hp?'PIN 已設':'PIN 未設'));
@@ -1735,7 +1763,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         smy.appendChild(ch);row.appendChild(smy);
         var r2=el('div','row2');
         var l1=el('label',null,'到職日'),hi=el('input');hi.type='date';hi.value=h.hireDate||'';l1.appendChild(hi);
-        var l2=el('label',null,'組別'),gs=el('select');['A','B'].forEach(function(g){var o=el('option',null,GL[g]);o.value=g;if(groupOf(u)===g)o.selected=true;gs.appendChild(o)});l2.appendChild(gs);
+        var l2=el('label',null,'組別'),gs=el('select');groupIds().forEach(function(g){var o=el('option',null,GL[g]);o.value=g;if(groupOf(u)===g)o.selected=true;gs.appendChild(o)});l2.appendChild(gs);
         r2.appendChild(l1);r2.appendChild(l2);row.appendChild(r2);
         var ps=bl?bl.periods:[],adjMap=Object.assign({},h.adj||{}),sel=0,ai=el('input');
         ps.forEach(function(p,i){if(p.cur)sel=i});
@@ -1807,7 +1835,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   var R={},rosterReady=false;
   function loadRoster(){
     return rpc('roster',{}).then(function(list){
-      R={};list.forEach(function(m){R[m.id]=m});rosterReady=true;gSig.w='';schedule();
+      R={};list.forEach(function(m){R[m.id]=m;if(m.group&&m.groupName)GLx[m.group]=m.groupName});rosterReady=true;gSig.w='';schedule();
     }).catch(function(e){rosterReady=false;$('g-loading').textContent=(e&&e.message)||'連線失敗，請檢查網路後重新整理。';throw e});
   }
   function syncMe(){}
@@ -2400,6 +2428,62 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       .then(function(){return hd?db.doc('hr/'+id).set({hireDate:hd,adj:{}}):null})
       .then(function(){$('add-name').value='';$('add-hire').value='';renderAddPreview();toast('已建立：'+nm)}).catch(fail);
   };
+  function saveGroups(list,okMsg){
+    if(!db)return Promise.resolve();
+    return db.doc('settings/main').set(Object.assign({},S.settings,{groups:list})).then(function(){if(okMsg)toast(okMsg)}).catch(fail);
+  }
+  function renderGroupMgr(){
+    var box=$('grp-mgr');if(!box)return;
+    var list=groupList(),counts={};
+    Object.keys(S.members).forEach(function(u){var g=groupOf(u);counts[g]=(counts[g]||0)+1});
+    var sg=JSON.stringify([list,counts]);
+    if(sigs.g===sg)return;sigs.g=sg;
+    var sel=$('add-grp');
+    if(sel){var cur=sel.value;sel.textContent='';list.forEach(function(g){var o=el('option',null,g.name);o.value=g.id;sel.appendChild(o)});if(cur&&list.some(function(g){return g.id===cur}))sel.value=cur}
+    box.textContent='';
+    list.forEach(function(g){
+      var row=el('div');row.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px';
+      var dot=el('span',grpCls(g.id),'●');
+      var inp=el('input');inp.type='text';inp.value=g.name;inp.maxLength=12;inp.setAttribute('aria-label','組別名稱');inp.style.cssText='flex:1;min-width:110px';
+      var cnt=el('span','hint',(counts[g.id]||0)+' 人');
+      var sv=el('button','btn small','儲存名稱');sv.type='button';
+      sv.onclick=function(){
+        var nm=inp.value.trim();
+        if(!nm){toast('組別名稱不能空白');return}
+        if(nm===g.name){toast('名稱沒有變');return}
+        if(list.some(function(x){return x.id!==g.id&&x.name===nm})){toast('已經有同名的組別');return}
+        sv.disabled=true;
+        saveGroups(list.map(function(x){return x.id===g.id?{id:x.id,name:nm,c:x.c}:x}),'已改名為「'+nm+'」').then(function(){sv.disabled=false});
+      };
+      var rm=el('button','btn bad small','刪除');rm.type='button';
+      if(counts[g.id]){rm.disabled=true;rm.title='這組還有人，請先把師傅改到其他組別'}
+      else if(list.length<=1){rm.disabled=true;rm.title='至少要保留一個組別'}
+      else{
+        var armed=false;
+        rm.onclick=function(){
+          if(!armed){armed=true;rm.textContent='再按一次確定刪除';setTimeout(function(){armed=false;rm.textContent='刪除'},4000);return}
+          saveGroups(list.filter(function(x){return x.id!==g.id}),'已刪除「'+g.name+'」');
+        };
+      }
+      row.appendChild(dot);row.appendChild(inp);row.appendChild(cnt);row.appendChild(sv);row.appendChild(rm);box.appendChild(row);
+    });
+    var add=el('div');add.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px';
+    var ni=el('input');ni.type='text';ni.maxLength=12;ni.placeholder='新組別名稱，例如 C 組';ni.setAttribute('aria-label','新組別名稱');ni.style.cssText='flex:1;min-width:110px';
+    var ab=el('button','btn small','＋ 新增組別');ab.type='button';
+    ab.onclick=function(){
+      var nm=ni.value.trim();
+      if(!nm){toast('請輸入組別名稱');return}
+      if(list.some(function(x){return x.name===nm})){toast('已經有同名的組別');return}
+      var used={};list.forEach(function(x){used[x.id]=1});
+      var id=null;for(var k=0;k<26;k++){var ch=String.fromCharCode(65+k);if(!used[ch]){id=ch;break}}
+      if(!id)id='g'+Date.now().toString(36);
+      var c=list.reduce(function(m,x){return Math.max(m,x.c)},-1)+1;
+      ab.disabled=true;
+      saveGroups(list.concat([{id:id,name:nm,c:c}]),'已新增「'+nm+'」').then(function(){ab.disabled=false;ni.value=''});
+    };
+    add.appendChild(ni);add.appendChild(ab);box.appendChild(add);
+    box.appendChild(el('p','hint','改名會套用到所有畫面。組別裡還有人時不能刪除，請先到下方師傅卡片把他們改到其他組別。'));
+  }
   function renderAddPreview(){
     var b=$('add-preview');b.textContent='';var hd=$('add-hire').value;if(!hd)return;
     b.appendChild(el('div','hint','特休區間預覽（儲存後可補登已休日期）'));
