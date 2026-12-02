@@ -2293,10 +2293,16 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     poll();startPolling();
     setMode(canAdmin?'admin':'worker');
   }
-  function useSaved(){
+  function useSaved(fast){
     if(!saved)return;
     authToken=saved.token;
-    rpc('whoami',{}).then(function(w){if(w.mustChange){showPinMod(true,'',function(){afterLogin('worker',w.mid,saved.token)});return}afterLogin('worker',w.mid,saved.token)}).catch(function(e){
+    var mid=saved.mid,quick=!!fast&&!!lsGet('skyink_d_'+mid);
+    if(quick)afterLogin('worker',mid,saved.token);   /* 有上次的資料：先進畫面，登入驗證在背景做 */
+    rpc('whoami',{}).then(function(w){
+      if(w.mustChange){showPinMod(true,'',function(){if(!entered)afterLogin('worker',w.mid,saved.token)});return}
+      if(!quick)afterLogin('worker',w.mid,saved.token);
+    }).catch(function(e){
+      if(quick)return;   /* 已進畫面：網路問題由同步提示；登入失效由 rpc 內建流程處理 */
       autoIn=false;gSig.w='';
       if(e&&e.code==='network'){authToken=null;toast('連線不穩，請稍後再試');renderGate();return}   /* 只是網路問題：保留這支手機的登入 */
       lsSet('skyink_w',null);saved=null;authToken=null;toast('登入已失效，請重新輸入 PIN');renderGate();
@@ -2882,7 +2888,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       /* 有上次的名單快取：先用它，馬上可操作；背景再更新 */
       R={};cr.forEach(function(m){R[m.id]=m;if(m.group&&m.groupName)GLx[m.group]=m.groupName});rosterReady=true;gSig.w='';
       loadRoster().catch(function(){});
-      if(saved&&R[saved.mid]){autoIn=true;renderGate();useSaved();return}
+      if(saved&&R[saved.mid]){autoIn=true;renderGate();useSaved(true);return}
       renderGate();return;
     }
     await loadRoster();
