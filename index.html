@@ -1991,7 +1991,9 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       if(nv===cur){toast('職級沒有變動');return}
       sb.disabled=true;
       var log=((S.grades[u]&&S.grades[u].log)||[]).concat([{d:dv,from:cur,to:nv,at:new Date().toISOString()}]);
-      db.doc('grades/'+u).set({grade:nv,log:log}).then(function(){toast(nameOf(u)+'：'+(cur?(cur+' → '+nv):('設為 '+nv)))}).catch(fail).then(function(){sb.disabled=false});
+      var prevG=S.grades[u]||null,ndoc={grade:nv,log:log};
+      localApply('grades',u,ndoc);toast(nameOf(u)+'：'+(cur?(cur+' → '+nv):('設為 '+nv)));
+      db.doc('grades/'+u).set(ndoc).catch(function(e){localApply('grades',u,prevG);fail(e)}).then(function(){sb.disabled=false});
     };
     box.appendChild(sb);
     var log=(g.log||[]).slice().sort(gCmp);
@@ -2864,12 +2866,14 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       });
   }
   var relinking=false;
+  /* 舊的專屬連結金鑰已作廢：清掉，之後直接開網址就不會再跳「連結失效」 */
+  function dropLinkKey(){try{localStorage.removeItem('skyink_k')}catch(e){}try{window.BOOT.k=''}catch(e){}}
   function onUnauthorized(){
     var bk=window.BOOT&&window.BOOT.k;
     if(bk&&!canAdmin&&!relinking){
       relinking=true;authToken=null;
       rpc('loginLink',{k:bk}).then(function(lr){saved={mid:lr.mid,token:lr.token};lsSet('skyink_w',JSON.stringify(saved));afterLogin('worker',lr.mid,lr.token)})
-        .catch(function(e){lsSet('skyink_w',null);saved=null;toast((e&&e.message)||'登入已失效，請重新登入');showGateOut('home')}).then(function(){relinking=false});
+        .catch(function(e){if(e&&e.code==='bad_link')dropLinkKey();lsSet('skyink_w',null);saved=null;toast((e&&e.message)||'登入已失效，請重新登入');showGateOut('home')}).then(function(){relinking=false});
       return;
     }
     lsSet('skyink_w',null);saved=null;toast('登入已失效，請重新登入');showGateOut('home');
@@ -3006,6 +3010,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         afterLogin('worker',lr.mid,lr.token);return;
       }catch(e){
         $('g-loading').textContent='';
+        if(e&&e.code==='bad_link')dropLinkKey();
         toast((e&&e.message)||'連結登入失敗，請改用 PIN 登入');
       }
     }
