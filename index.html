@@ -265,6 +265,15 @@ body.mgr nav.tabs [data-tab=leave],body.mgr nav.tabs [data-tab=overtime],body.mg
 #g-chpin{border:0;background:transparent;color:var(--muted);font-size:12px;padding:2px 0;cursor:pointer;text-decoration:underline}
 #g-switch{border:0;background:transparent;color:var(--muted);font-size:12px;padding:2px 0;cursor:pointer;text-decoration:underline}
 @media (max-width:380px){.row2{grid-template-columns:1fr}}
+.sl-form{display:grid;gap:10px}.sl-form label{display:grid;gap:4px;font-size:13px;color:var(--muted)}.sl-form input,.sl-form select,.sl-fm input{border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--surface);color:var(--ink);min-height:40px;width:100%}
+.sl-p{margin-top:10px}.sl-ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.sl-badge{font-size:12px;font-weight:700;background:var(--accent-tint);color:var(--accent);padding:2px 10px;border-radius:99px}
+.sl-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.sl-chip{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}.sl-chip.w{background:var(--bad-tint);color:var(--bad);font-weight:700;border-color:transparent}.sl-chip.a{background:var(--amber-tint);color:var(--amber);border-color:transparent}
+.sl-ent{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:13px}.sl-act{display:flex;gap:10px;flex:none}.sl-lnk{border:0;background:transparent;color:var(--accent);cursor:pointer;font-size:13px;padding:4px 2px}.sl-lnk.bad{color:var(--bad)}
+.sl-row{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}.sl-row:first-child{border-top:0}
+.sl-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;overflow:auto;padding:12px;display:flex;justify-content:center;align-items:flex-start}
+.sl-mbox{background:var(--surface);border-radius:12px;padding:12px;max-width:834px;width:100%}.sl-mhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sl-pv{overflow:hidden;margin:0 auto;border:1px solid var(--line);background:#fff}.sl-pvin{width:794px;height:1123px;transform-origin:0 0}
+.sl-fm{display:grid;gap:10px;margin-top:12px}.sl-fm label{display:grid;gap:4px;font-size:13px;color:var(--muted)}.sl-fm .sl-ck{display:flex;align-items:center;gap:6px;color:var(--ink)}.sl-fm .sl-ck input{width:auto;min-height:0}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 </style>
 </head>
 <body>
@@ -415,6 +424,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         <button class="pill" type="button" data-sub="sites" aria-pressed="false">案場</button>
         <button class="pill" type="button" data-sub="stats" aria-pressed="false">統計</button>
         <button class="pill" type="button" data-sub="people" aria-pressed="false">人員</button>
+        <button class="pill" type="button" data-sub="slip" aria-pressed="false">獎金明細</button>
       </div>
 
       <div id="m-dash">
@@ -491,6 +501,23 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         <div class="card" id="st-hol"></div>
       </div>
 
+      <div id="m-slip" hidden>
+<div class="cal-head"><button class="btn ghost small" id="sl-prev" type="button" aria-label="上個月">‹</button><div id="sl-title"></div><button class="btn ghost small" id="sl-next" type="button" aria-label="下個月">›</button></div>
+<h2>遲到／早退登記</h2>
+<form class="card sl-form" id="sl-form" autocomplete="off">
+<p class="hint" style="margin-top:0">每月初登記上個月的遲到或早退。分鐘 × 每分鐘薪水＝薪資扣款；次數用在敬業獎金（每次 −100）。每分鐘薪水＝（底薪＋技術加給＋小組領導）÷ 30 ÷ 8 ÷ 60。</p>
+<div class="row2"><label>師傅<select id="sl-who"></select></label><label>日期<input id="sl-date" type="date" required></label></div>
+<div class="row2"><label>類型<select id="sl-kind"><option>遲到</option><option>早退</option></select></label><label>分鐘<input id="sl-min" type="number" min="1" step="1" inputmode="numeric" placeholder="例：8"></label></div>
+<label>備註（選填）<input id="sl-note" type="text" placeholder="例：塞車"></label>
+<div class="acts"><button class="btn" id="sl-add" type="submit">加入登記</button><button class="btn ghost small" id="sl-cancel" type="button" hidden>取消修改</button></div>
+</form>
+<div id="sl-late"></div>
+<h2>敬業獎金／餐費明細</h2>
+<p class="hint">餐費沿用「統計」的算法；遲到、事假、病假自動帶入。點人員可預覽並下載圖片。</p>
+<div class="acts" style="margin:8px 0"><button class="btn small" id="sl-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="sl-csv" type="button">匯出彙整 CSV</button></div>
+<div class="card" id="sl-list"></div>
+<p class="hint" id="sl-total"></p>
+</div>
       <div id="m-people" hidden>
     <div class="card" id="pp-sum"></div>
     <h2>師傅一覽（點開可編輯）</h2>
@@ -648,7 +675,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   var T=todayStr();
   $('today-label').textContent=nice(T);
 
-  var S={members:{},links:{},hr:{},leaves:{},ot:{},reports:{},decisions:{},settings:{},sites:{},events:{},pay:{},grades:{}};
+  var S={members:{},links:{},hr:{},leaves:{},ot:{},reports:{},decisions:{},settings:{},sites:{},events:{},pay:{},grades:{},lates:{},slips:{}};
   /* loginId = 登入身分；uid = 綁定到的師傅資料 id（沒綁定時為 null） */
   var db=null,assets=null,loginId=null,uid=null,isAdmin=false,canAdmin=false,viewMode='admin',loadedMembers=false,loadedLinks=false;
   var openStaff={};
@@ -1629,7 +1656,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   }
   function setSub(s){
     mSub=s;
-    ['dash','review','sites','stats','people'].forEach(function(k){$('m-'+k).hidden=(k!==s)});if(s==='stats')renderStats();
+    ['dash','review','sites','stats','people','slip'].forEach(function(k){$('m-'+k).hidden=(k!==s)});if(s==='stats')renderStats();if(s==='slip')renderSlip();
     document.querySelectorAll('#m-sub .pill').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-sub')===s?'true':'false')});
   }
 
@@ -1761,7 +1788,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     $('sub-review').textContent='審核'+(pend.length?'（'+pend.length+'）':'');
     renderLockUI();
     if(!mUnlocked)return;
-    renderDash();if(mSub==='stats')renderStats();
+    renderDash();if(mSub==='stats')renderStats();if(mSub==='slip')renderSlip();
     if(document.activeElement!==$('std-end'))$('std-end').value=STD();
     refreshBackfill();updateBfHint();renderSitesAdmin();renderGroupMgr();renderOrdMgr();
 
@@ -2216,6 +2243,235 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   $('st-prev').onclick=function(){var p=st.ym.split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-2,1));st.ym=d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');renderStats()};
   $('st-next').onclick=function(){var p=st.ym.split('-').map(Number),d=new Date(Date.UTC(p[0],p[1],1));st.ym=d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');renderStats()};
   $('st-mode').onclick=function(){st.all=!st.all;renderStats()};
+  var sl={ym:shiftYm(T.slice(0,7),-1),edit:null,open:null};
+  function shiftYm(ym,n){var p=ym.split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1+n,1));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)}
+  function slEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function slN(n){return Number(n).toLocaleString()}
+  function slD(n){return String(Math.round(n*10)/10)}
+  function slMd(d){var p=String(d).split('-');return Number(p[1])+'/'+Number(p[2])}
+  function slRoc(ym){return '民國 '+(Number(ym.slice(0,4))-1911)+' 年 '+Number(ym.slice(5,7))+' 月'}
+  function slRocDate(s){var p=String(s).split('-');return (Number(p[0])-1911)+' 年 '+Number(p[1])+' 月 '+Number(p[2])+' 日'}
+  function slSalary(u){var p=S.pay[u];if(!p)return 0;return ['base','skill1','skill2','lead'].reduce(function(s,k){return s+(Number(p[k])||0)},0)}
+  function slRate(u){var s=slSalary(u);return s>0?Math.round(s/30/8/60*100)/100:0}
+  function slLates(ym,u){
+    return Object.keys(S.lates).map(function(id){var x=S.lates[id];return {id:id,uid:x.uid,date:x.date,kind:x.kind||'遲到',min:Number(x.min)||0,note:x.note||''}})
+      .filter(function(x){return String(x.date).slice(0,7)===ym&&(!u||x.uid===u)})
+      .sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  }
+  function slLateStat(ym,u){
+    var L=slLates(ym,u),seen={},mins=0;
+    L.forEach(function(x){mins+=x.min;if(x.min>0)seen[x.date+'|'+x.kind]=1});
+    var r=slRate(u);
+    return {list:L,count:Object.keys(seen).length,min:mins,rate:r,ded:Math.round(mins*r)};
+  }
+  function slLeave(ym,u,type){
+    var set={},days=0,dates=[],seen={};
+    baseDays(ym,u).forEach(function(d){set[d]=1});
+    Object.keys(S.leaves).forEach(function(id){
+      var l=S.leaves[id];if(l.uid!==u||l.type!==type||statusOf(id)!=='approved')return;
+      var e=l.end||l.start,d=l.start,g=0;
+      while(d<=e&&g<400){if(set[d]&&!seen[d]){seen[d]=1;days+=(l.part==='am'||l.part==='pm')?0.5:1;dates.push(d)}d=addDays(d,1);g++}
+    });
+    dates.sort();return {days:days,dates:dates};
+  }
+  var SL_DEF={awol:0,nf:false,cmp:0,trash:0,uni:0,dirty:0,mess:0,lost:0,rA:'',rB:'',rC:'',dep:'',stat:true};
+  var SL_NUM={awol:1,cmp:1,trash:1,uni:1,dirty:1,mess:1,lost:1};
+  function slDoc(ym,u){
+    var d=S.slips[ym+'_'+u]||{},o={};
+    Object.keys(SL_DEF).forEach(function(k){var v=d[k]!==undefined?d[k]:SL_DEF[k];o[k]=SL_NUM[k]?(Number(v)||0):v});
+    if(!o.dep)o.dep=shiftYm(ym,1)+'-10';
+    return o;
+  }
+  function slMeals(ym){var mm={};mealData(ym).forEach(function(m){mm[m.u]=m.amount});return mm}
+  function slCalc(ym,u,mm){
+    var ls=slLateStat(ym,u),sk=slLeave(ym,u,'病假'),pe=slLeave(ym,u,'事假'),x=slDoc(ym,u);
+    var aLate=ls.count*100,aPer=pe.days*300,aSick=sk.days*150,awolOn=x.awol>=1;
+    var attSub=awolOn?2000:Math.min(1000,aLate+aPer+aSick);
+    var atd=Math.min(600,x.cmp*300+x.trash*200+x.uni*100),tol=Math.min(400,x.dirty*150+x.mess*150+x.lost*400);
+    var tot=attSub+atd+tol,bonus=x.nf?0:Math.max(0,2000-tot),meal=(mm||slMeals(ym))[u]||0;
+    return {ls:ls,sk:sk,pe:pe,x:x,aLate:aLate,aPer:aPer,aSick:aSick,awolOn:awolOn,attSub:attSub,atd:atd,tol:tol,tot:tot,bonus:bonus,meal:meal,sum:bonus+meal};
+  }
+  var SLCSS=[
+    '.slp{width:794px;height:1123px;padding:56px;position:relative;background:#fff;color:#1d1a14;font-family:"Noto Sans TC","Noto Sans CJK TC",sans-serif;box-sizing:border-box;line-height:1.35}',
+    '.slp *{box-sizing:border-box}',
+    '.slp .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #16130e;padding-bottom:12px}',
+    '.slp .brand{font-size:12px;letter-spacing:.2em;color:#8a6422;font-weight:700}',
+    '.slp .ttl{font-size:26px;font-weight:800;margin-top:2px}.slp .mon{font-size:22px;font-weight:800;text-align:right}',
+    '.slp .info{display:flex;justify-content:space-between;align-items:center;margin:16px 0 18px;font-size:15px}.slp .info b{font-size:19px;margin-left:8px}.slp .info span{color:#6b6252}',
+    '.slp .tag{display:inline-block;margin-left:10px;font-size:12px;border:1px solid #8a6422;color:#8a6422;border-radius:6px;padding:1px 8px;font-weight:700}',
+    '.slp h3{font-size:15px;margin:18px 0 8px;display:flex;align-items:center;gap:8px}.slp h3 i{width:6px;height:18px;border-radius:3px;display:inline-block}',
+    '.slp table{width:100%;border-collapse:collapse;font-size:12.5px}.slp th,.slp td{border:1px solid #c9c0ac;padding:6px 9px;color:#1d1a14}',
+    '.slp th{background:#f3eee2;font-weight:700;text-align:center}.slp td.c{text-align:center}',
+    '.slp .grp{background:#f7f4ec;font-weight:700;text-align:center}.slp .grp small{display:block;color:#b3382c;font-weight:600;margin-top:2px}',
+    '.slp .red{color:#b3382c;font-weight:700}.slp .tot td{font-weight:800;background:#f3eee2}.slp .mut{color:#6b6252}',
+    '.slp .sum{display:flex;gap:12px;margin-top:20px}.slp .box{flex:1;border:1.5px solid #16130e;border-radius:10px;padding:12px 16px}',
+    '.slp .box small{display:block;font-size:12px;color:#6b6252}.slp .box b{font-size:24px}',
+    '.slp .box.big{background:#16130e;color:#f5f0e6}.slp .box.big small{color:#cfc7b6}.slp .box.big b{color:#e2c48a}',
+    '.slp .chk{margin-top:14px;font-size:12.5px;color:#4a4333}.slp .sig{margin-top:12px}.slp .sig td{height:46px}.slp .sig th{width:25%}',
+    '.slp .date{color:#aaa;text-align:center;font-size:12px}',
+    '.slp .foot{position:absolute;bottom:40px;left:56px;right:56px;font-size:11px;color:#9a917e;display:flex;justify-content:space-between}'
+  ].join('');
+  function slHtml(ym,u,c){
+    var x=c.x,rem=[],lb=c.ls.list.filter(function(l){return l.min>0}).map(function(l){return (l.kind==='遲到'?'':'早退 ')+slMd(l.date)});
+    if(lb.length)rem.push(lb.join('、'));
+    if(c.sk.dates.length)rem.push('病假 '+c.sk.dates.map(slMd).join('、'));
+    if(c.pe.dates.length)rem.push('事假 '+c.pe.dates.map(slMd).join('、'));
+    if(x.rA)rem.push(x.rA);
+    var remA=rem.map(slEsc).join('<br>');
+    var cat1=c.awolOn?'-2,000 元（曠職）':(c.attSub>0?'-'+slN(c.attSub)+' 元'+(c.attSub>=1000?'（上限）':''):'0 元');
+    var cat2=c.atd>0?'-'+slN(c.atd)+' 元'+(c.atd>=600?'（上限）':''):'0 元',cat3=c.tol>0?'-'+slN(c.tol)+' 元'+(c.tol>=400?'（上限）':''):'0 元';
+    var bl=x.nf?'敬業獎金實發（非整月，不發放）':c.awolOn?'敬業獎金實發（曠職，不發放）':'敬業獎金實發（2,000 − '+slN(c.tot)+'）';
+    var n2=x.cmp+x.trash+x.uni,n3=x.dirty+x.mess+x.lost;
+    return '<div class="slp"><style>'+SLCSS+'</style>'
+    +'<div class="top"><div><div class="brand">晴硯營造　SKYINK CONSTRUCTION</div><div class="ttl">敬業獎金／餐費補助　領取明細</div></div><div class="mon">'+slRoc(ym)+'</div></div>'
+    +'<div class="info"><div><span>員工姓名：</span><b>'+slEsc(nameOf(u))+'</b>'+(x.nf?'<span class="tag" style="color:#8a6422">非整月</span>':'')+'</div><div><span>入帳日期：</span><b>'+slRocDate(x.dep)+'</b></div></div>'
+    +'<h3><i style="background:#b3382c"></i>敬業獎金考核</h3>'
+    +'<table><tr><th style="width:17%">考核大項</th><th>違規項目與扣額標準</th><th style="width:12%">次數／天數</th><th style="width:15%">小計</th><th style="width:19%">備註</th></tr>'
+    +'<tr><td class="grp" rowspan="4">一、出勤狀況<small>最高扣 1,000</small></td><td>1. 遲到或早退（−100 元／次）</td><td class="c'+(c.ls.count?' red':'')+'">'+c.ls.count+'</td><td class="c red" rowspan="4">'+cat1+'</td><td rowspan="4" style="font-size:11.5px;color:#4a4333">'+remA+'</td></tr>'
+    +'<tr><td>2. 事假（−300 元／天；半天 150 元）</td><td class="c">'+slD(c.pe.days)+'</td></tr>'
+    +'<tr><td>3. 普通傷病假（−150 元／天）</td><td class="c">'+slD(c.sk.days)+'</td></tr>'
+    +'<tr><td><b>4. 曠職（敬業獎金全額不發）</b></td><td class="c">'+x.awol+'</td></tr>'
+    +'<tr><td class="grp">二、工作態度<small>最高扣 600</small></td><td class="mut">業主投訴、現場清潔、制服防護</td><td class="c">'+n2+'</td><td class="c">'+cat2+'</td><td style="font-size:11.5px;color:#4a4333">'+slEsc(x.rB)+'</td></tr>'
+    +'<tr><td class="grp">三、工具車輛<small>最高扣 400</small></td><td class="mut">工具歸位、車內整潔、遺失損壞</td><td class="c">'+n3+'</td><td class="c">'+cat3+'</td><td style="font-size:11.5px;color:#4a4333">'+slEsc(x.rC)+'</td></tr>'
+    +'<tr class="tot"><td colspan="3" style="text-align:right">本月扣減總額</td><td class="c red">'+(c.tot>0?'-'+slN(c.tot)+' 元':'0 元')+'</td><td></td></tr></table>'
+    +'<h3><i style="background:#1f9d6e"></i>餐費補助</h3>'
+    +'<table><tr><th style="width:34%">項目</th><th>本月實發金額</th></tr><tr><td class="c" style="color:#14805a;font-weight:700">餐費補助</td><td class="c" style="font-size:16px;font-weight:700;color:#14805a">NT$ '+slN(c.meal)+' 元</td></tr></table>'
+    +'<div class="sum"><div class="box"><small>'+slEsc(bl)+'</small><b>'+slN(c.bonus)+'</b></div><div class="box"><small>餐費補助實發</small><b>'+slN(c.meal)+'</b></div><div class="box big"><small>當期應撥付總金額</small><b>NT$ '+slN(c.sum)+' 元</b></div></div>'
+    +(x.stat?'<div class="chk">☑ 法定假別確認：本月無扣除特別休假、生理假、婚喪產假、公傷假等法令假別。</div>':'<div class="chk">☐ 法定假別確認：本月無扣除特別休假、生理假、婚喪產假、公傷假等法令假別。</div>')
+    +'<table class="sig"><tr><th></th><th>員工確認</th><th>直屬主管核准</th><th>財務覆核</th></tr><tr><th>簽名</th><td></td><td></td><td></td></tr><tr><th>日期</th><td class="date">年　月　日</td><td class="date">年　月　日</td><td class="date">年　月　日</td></tr></table>'
+    +'<div class="foot"><span>晴硯營造　敬業獎金／餐費補助明細</span><span>'+slRoc(ym).replace('民國 ','')+'　'+slEsc(nameOf(u))+'</span></div></div>';
+  }
+  function slLoad(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('載入下載工具失敗，請檢查網路'))};document.head.appendChild(s)})}
+  function slNeed(name,url){return window[name]?Promise.resolve():slLoad(url)}
+  function slPng(ym,u,mm){
+    return slNeed('html2canvas','https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js').then(function(){
+      var host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+      host.innerHTML=slHtml(ym,u,slCalc(ym,u,mm));document.body.appendChild(host);
+      var done=function(){if(host.parentNode)host.parentNode.removeChild(host)};
+      return (document.fonts&&document.fonts.ready||Promise.resolve()).then(function(){return window.html2canvas(host.firstChild,{scale:2,backgroundColor:'#ffffff',useCORS:true})})
+        .then(function(cv){done();return new Promise(function(r){cv.toBlob(r,'image/png')})},function(e){done();throw e});
+    });
+  }
+  function slSaveBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)}
+  function slSave(ym,u,patch){
+    var id=ym+'_'+u,prev=S.slips[id]||null,nd=Object.assign({},prev||{},patch,{ym:ym,uid:u});
+    localApply('slips',id,nd);
+    db.doc('slips/'+id).set(nd).catch(function(e){localApply('slips',id,prev);fail(e)});
+  }
+  function slClose(){var m=$('sl-modal');if(m)m.remove();sl.open=null}
+  function slOpen(u){
+    slClose();sl.open=u;var ym=sl.ym;
+    var m=el('div');m.id='sl-modal';m.className='sl-modal';
+    var box=el('div','sl-mbox');m.appendChild(box);
+    var hd=el('div','sl-mhd');hd.appendChild(el('b',null,nameOf(u)+'　'+slRoc(ym)));
+    var cb=el('button','btn ghost small','關閉');cb.type='button';cb.onclick=slClose;hd.appendChild(cb);box.appendChild(hd);
+    var pv=el('div','sl-pv'),inner=el('div','sl-pvin');pv.appendChild(inner);box.appendChild(pv);
+    function draw(){
+      var w=Math.min(window.innerWidth-40,794),k=w/794;
+      pv.style.width=w+'px';pv.style.height=Math.round(1123*k)+'px';
+      inner.style.transform='scale('+k+')';inner.innerHTML=slHtml(ym,u,slCalc(ym,u));
+    }
+    var x=slDoc(ym,u),f=el('div','sl-fm');
+    function num(label,key,step){
+      var l=el('label',null,label),i=el('input');i.type='number';i.min='0';i.step=step||'1';i.value=x[key];i.inputMode='decimal';
+      i.onchange=function(){var o={};o[key]=Math.max(0,Number(i.value)||0);slSave(ym,u,o);setTimeout(draw,0)};l.appendChild(i);return l;
+    }
+    function txt(label,key){
+      var l=el('label',null,label),i=el('input');i.type='text';i.value=x[key];i.autocomplete='off';
+      i.onchange=function(){var o={};o[key]=i.value.trim();slSave(ym,u,o);setTimeout(draw,0)};l.appendChild(i);return l;
+    }
+    function chk(label,key){
+      var l=el('label','sl-ck'),i=el('input');i.type='checkbox';i.checked=!!x[key];
+      i.onchange=function(){var o={};o[key]=i.checked;slSave(ym,u,o);setTimeout(draw,0)};l.appendChild(i);l.appendChild(document.createTextNode(' '+label));return l;
+    }
+    f.appendChild(el('div','hint','遲到、事假、病假自動從系統帶入；下面是需要時才手動填的項目。'));
+    var g1=el('div','row2');g1.appendChild(num('曠職（次）','awol'));
+    var dl=el('label',null,'入帳日期'),di=el('input');di.type='date';di.value=x.dep;di.onchange=function(){if(di.value){slSave(ym,u,{dep:di.value});setTimeout(draw,0)}};dl.appendChild(di);g1.appendChild(dl);f.appendChild(g1);
+    f.appendChild(chk('非整月（本月敬業獎金不發放）','nf'));
+    f.appendChild(el('div','sub','二、工作態度（次）'));
+    var g2=el('div','row3');g2.appendChild(num('業主投訴','cmp'));g2.appendChild(num('殘留垃圾','trash'));g2.appendChild(num('制服防護','uni'));f.appendChild(g2);
+    f.appendChild(el('div','sub','三、工具車輛（次）'));
+    var g3=el('div','row3');g3.appendChild(num('未歸位','dirty'));g3.appendChild(num('車內髒亂','mess'));g3.appendChild(num('遺失損壞','lost'));f.appendChild(g3);
+    f.appendChild(txt('出勤備註（額外補充，日期系統已自動帶入）','rA'));f.appendChild(txt('工作態度備註','rB'));f.appendChild(txt('工具車輛備註','rC'));
+    f.appendChild(chk('法定假別確認打勾','stat'));
+    var dv=el('button','btn','下載這張圖片');dv.type='button';
+    dv.onclick=function(){dv.disabled=true;dv.textContent='產生中…';slPng(ym,u).then(function(b){slSaveBlob(b,ym+'_'+nameOf(u)+'.png')}).catch(fail).then(function(){dv.disabled=false;dv.textContent='下載這張圖片'})};
+    f.appendChild(dv);box.appendChild(f);
+    m.addEventListener('click',function(e){if(e.target===m)slClose()});
+    document.body.appendChild(m);draw();
+  }
+  function slSig(){return JSON.stringify([sl.ym,sl.edit,S.lates,S.slips,S.pay,S.leaves,S.decisions,S.ot,S.members,S.hr,S.settings&&S.settings.holidays,S.settings&&S.settings.order])}
+  function slFormFill(){
+    var s=$('sl-who');if(!s)return;
+    var cur=s.value,ids=sortedMembers(),key=ids.join('|')+'|'+ids.map(nameOf).join('|');
+    if(s.getAttribute('data-k')!==key){s.setAttribute('data-k',key);s.textContent='';ids.forEach(function(u){var o=el('option',null,nameOf(u));o.value=u;s.appendChild(o)});if(cur&&ids.indexOf(cur)>=0)s.value=cur}
+    var d=$('sl-date');d.min=sl.ym+'-01';d.max=sl.ym+'-'+pad(new Date(Date.UTC(Number(sl.ym.slice(0,4)),Number(sl.ym.slice(5,7)),0)).getUTCDate());
+    if(!d.value||d.value.slice(0,7)!==sl.ym)d.value=sl.ym+'-01';
+  }
+  var slLast='';
+  function renderSlip(force){
+    if(!isAdmin||!$('m-slip'))return;
+    var sg=slSig();if(!force&&sg===slLast)return;slLast=sg;
+    $('sl-title').textContent=slRoc(sl.ym);slFormFill();
+    var ed=sl.edit&&S.lates[sl.edit]?sl.edit:null;if(sl.edit&&!ed)sl.edit=null;
+    $('sl-add').textContent=ed?'儲存修改':'加入登記';$('sl-cancel').hidden=!ed;
+    var ym=sl.ym,ids=sortedMembers(),box=$('sl-late');box.textContent='';
+    var any=false;
+    ids.forEach(function(u){
+      var st=slLateStat(ym,u);if(!st.list.length)return;any=true;
+      var card=el('div','card sl-p'),hd=el('div','sl-ph');hd.appendChild(el('b',null,nameOf(u)));
+      hd.appendChild(el('span','sl-badge',st.rate>0?'扣薪 '+slN(st.ded)+' 元':'未設薪資'));card.appendChild(hd);
+      var ch=el('div','sl-chips');ch.appendChild(el('span','sl-chip w',st.count+' 次'));ch.appendChild(el('span','sl-chip',st.min+' 分鐘'));
+      if(st.rate>0)ch.appendChild(el('span','sl-chip a','每分鐘 '+st.rate));card.appendChild(ch);
+      st.list.forEach(function(x){
+        var r=el('div','sl-ent');r.appendChild(el('span',null,slMd(x.date)+'　'+x.kind+' '+x.min+' 分'+(x.note?'　'+x.note:'')));
+        var a=el('span','sl-act'),e1=el('button','sl-lnk','修改'),e2=el('button','sl-lnk bad','刪除');e1.type='button';e2.type='button';
+        e1.onclick=function(){sl.edit=x.id;$('sl-who').value=x.uid;$('sl-date').value=x.date;$('sl-kind').value=x.kind;$('sl-min').value=x.min;$('sl-note').value=x.note;renderSlip(true);$('sl-form').scrollIntoView({block:'center'})};
+        e2.onclick=function(){e2.disabled=true;db.collection('lates').doc(x.id).delete().then(function(){toast('已刪除');if(sl.edit===x.id)slReset()}).catch(function(er){e2.disabled=false;fail(er)})};
+        a.appendChild(e1);a.appendChild(e2);r.appendChild(a);card.appendChild(r);
+      });
+      box.appendChild(card);
+    });
+    if(!any)box.appendChild(el('p','empty',slRoc(ym)+'還沒有遲到或早退的登記。'));
+    var mm=slMeals(ym),lst=$('sl-list');lst.textContent='';var ts=0;
+    ids.forEach(function(u){
+      var c=slCalc(ym,u,mm);ts+=c.sum;
+      var it=el('div','item sl-row'),mn=el('div','main',nameOf(u));it.appendChild(mn);
+      var sb=el('div','sub','獎金 '+slN(c.bonus)+'　＋　餐費 '+slN(c.meal)+'　＝　'+slN(c.sum)+' 元');it.appendChild(sb);
+      var hint=[];if(c.tot>0)hint.push('扣 '+slN(c.tot));if(c.x.nf)hint.push('非整月');if(c.awolOn)hint.push('曠職');
+      if(hint.length)it.appendChild(el('div','hint',hint.join('　')));
+      var b=el('button','btn ghost small','查看／編輯明細');b.type='button';b.onclick=function(){slOpen(u)};it.appendChild(b);
+      lst.appendChild(it);
+    });
+    $('sl-total').textContent='本月合計應撥付：'+slN(ts)+' 元（'+ids.length+' 人）';
+  }
+  function slReset(){sl.edit=null;$('sl-min').value='';$('sl-note').value='';renderSlip(true)}
+  $('sl-prev').onclick=function(){sl.ym=shiftYm(sl.ym,-1);sl.edit=null;renderSlip(true)};
+  $('sl-next').onclick=function(){sl.ym=shiftYm(sl.ym,1);sl.edit=null;renderSlip(true)};
+  $('sl-cancel').onclick=slReset;
+  $('sl-form').onsubmit=function(ev){
+    ev.preventDefault();
+    var o={uid:$('sl-who').value,date:$('sl-date').value,kind:$('sl-kind').value,min:Number($('sl-min').value),note:$('sl-note').value.trim()};
+    if(!o.uid||!o.date||!(o.min>0)){toast('請選人、日期，並填寫分鐘（大於 0）');return}
+    var b=$('sl-add');b.disabled=true;
+    var p=sl.edit?db.collection('lates').doc(sl.edit).update(o):db.collection('lates').add(o);
+    p.then(function(){toast(sl.edit?'已修改':'已登記：'+nameOf(o.uid)+' '+slMd(o.date)+' '+o.kind+' '+o.min+' 分');sl.edit=null;$('sl-min').value='';$('sl-note').value='';renderSlip(true)}).catch(fail).then(function(){b.disabled=false});
+  };
+  $('sl-zip').onclick=function(){
+    var b=$('sl-zip'),ym=sl.ym,ids=sortedMembers(),mm=slMeals(ym);b.disabled=true;b.textContent='產生中…';
+    slNeed('JSZip','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(function(){
+      var zip=new window.JSZip(),chain=Promise.resolve();
+      ids.forEach(function(u,i){chain=chain.then(function(){b.textContent='產生中 '+(i+1)+'/'+ids.length;return slPng(ym,u,mm)}).then(function(bl){zip.file(ym+'_'+nameOf(u)+'.png',bl)})});
+      return chain.then(function(){return zip.generateAsync({type:'blob'})});
+    }).then(function(z){slSaveBlob(z,'敬業獎金餐費明細_'+ym+'.zip');toast('已下載')}).catch(fail).then(function(){b.disabled=false;b.textContent='全部下載圖片（ZIP）'});
+  };
+  $('sl-csv').onclick=function(){
+    var ym=sl.ym,mm=slMeals(ym),rows=[['姓名','月份','遲到早退次數','遲到早退分鐘','每分鐘薪水','遲到扣薪','事假天','病假天','曠職','非整月','敬業獎金扣減','敬業獎金實發','餐費補助','合計']];
+    sortedMembers().forEach(function(u){var c=slCalc(ym,u,mm);rows.push([nameOf(u),ym,c.ls.count,c.ls.min,c.ls.rate,c.ls.ded,c.pe.days,c.sk.days,c.x.awol,c.x.nf?'是':'',c.tot,c.bonus,c.meal,c.sum])});
+    var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n');
+    slSaveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'獎金餐費彙整_'+ym+'.csv');
+  };
+  window.addEventListener('resize',function(){if(sl.open)slOpen(sl.open)});
   function repairList(){
     return Object.keys(S.reports).map(function(id){return Object.assign({id:id},S.reports[id])})
       .filter(function(r){return r.repair&&r.repair.work&&(st.all||String(r.date).slice(0,7)===st.ym)})
@@ -2850,7 +3106,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   };
 
   /* ---------- 連線：Google Apps Script 後端 ---------- */
-  var COLS=['members','hr','leaves','ot','reports','decisions','settings','sites','events','pay','grades'];
+  var COLS=['members','hr','leaves','ot','reports','decisions','settings','sites','events','pay','grades','lates','slips'];
   var STORE={},SUBS={},vers={},authToken=null,pollTimer=null,polling=false;
   COLS.forEach(function(c){STORE[c]={};SUBS[c]=[]});
   var loadedCols={};
@@ -2990,7 +3246,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     sub('decisions',db.collection('decisions'));
     sub('reports',db.collection('reports'));
     sub('pay',db.collection('pay'));
-    sub('grades',db.collection('grades'));
+    sub('grades',db.collection('grades'));sub('lates',db.collection('lates'));sub('slips',db.collection('slips'));
     db.doc('settings/main').onSnapshot(function(snap){S.settings=snap.exists?(snap.data()||{}):{};loadedSettings=true;schedule()});
     try{var sv=JSON.parse(lsGet('skyink_w')||'null');if(sv&&sv.mid&&sv.token)saved=sv}catch(e){}
     var bk=window.BOOT&&window.BOOT.k;
