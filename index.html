@@ -2389,13 +2389,14 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       .then(function(){btn.disabled=false;btn.textContent='確定修改'});
   };
   $('g-chpin').onclick=function(){showPinMod(false,'',null)};
-  function afterLogin(role,mid,token){
+  function afterLogin(role,mid,token,boot){
     $('g-chpin').hidden=role!=='worker';
     var mb=document.querySelector('.m-bar b');if(mb)mb.textContent=(role==='admin'&&meAdm&&meAdm.name)?'主管（'+meAdm.name+'）':'主管';
     $('adm-sec').hidden=!(role==='admin'&&meAdm&&meAdm.main);
     authToken=token;uid=mid||null;canAdmin=role==='admin';loginId=mid||'admin';
     mUnlocked=canAdmin;lastAct=Date.now();
     vers={};if(role==='worker'&&mid)loadCache(mid);
+    if(boot){try{applySync(boot)}catch(e){}}   /* 登入時順便帶回的資料：直接用，不用再等一趟 */
     poll();startPolling();
     setMode(canAdmin?'admin':'worker');
   }
@@ -2445,7 +2446,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var btn=$('g-abtn');btn.disabled=true;btn.textContent='登入中…';
     authToken=null;
     rpc('loginAdmin',{aid:$('g-aid').value||undefined,password:$('g-pw').value}).then(function(r){
-      $('g-pw').value='';meAdm={aid:r.aid||'',name:r.name||'',main:!!r.main};if(r.aid)lsSet('skyink_aid',r.aid);afterLogin('admin',null,r.token);
+      $('g-pw').value='';meAdm={aid:r.aid||'',name:r.name||'',main:!!r.main};if(r.aid)lsSet('skyink_aid',r.aid);afterLogin('admin',null,r.token,r.boot);
     }).catch(function(e){gErr((e&&e.message)||'登入失敗，請稍後再試。')})
       .then(function(){btn.disabled=false;btn.textContent='進入'});
   };
