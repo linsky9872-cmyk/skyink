@@ -269,7 +269,7 @@ body.mgr nav.tabs [data-tab=leave],body.mgr nav.tabs [data-tab=overtime],body.mg
 .sl-p{margin-top:10px}.sl-ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.sl-badge{font-size:12px;font-weight:700;background:var(--accent-tint);color:var(--accent);padding:2px 10px;border-radius:99px}
 .sl-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.sl-chip{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}.sl-chip.w{background:var(--bad-tint);color:var(--bad);font-weight:700;border-color:transparent}.sl-chip.a{background:var(--amber-tint);color:var(--amber);border-color:transparent}
 .sl-ent{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:13px}.sl-act{display:flex;gap:10px;flex:none}.sl-lnk{border:0;background:transparent;color:var(--accent);cursor:pointer;font-size:13px;padding:4px 2px}.sl-lnk.bad{color:var(--bad)}
-.sl-row{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}.sl-row:first-child{border-top:0}
+.sl-t td{vertical-align:top}
 .sl-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;overflow:auto;padding:12px;display:flex;justify-content:center;align-items:flex-start}
 .sl-mbox{background:var(--surface);border-radius:12px;padding:12px;max-width:834px;width:100%}.sl-mhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .sl-pv{overflow:hidden;margin:0 auto;border:1px solid var(--line);background:#fff}.sl-pvin{width:794px;height:1123px;transform-origin:0 0}
@@ -503,6 +503,11 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 
       <div id="m-slip" hidden>
 <div class="cal-head"><button class="btn ghost small" id="sl-prev" type="button" aria-label="上個月">‹</button><div id="sl-title"></div><button class="btn ghost small" id="sl-next" type="button" aria-label="下個月">›</button></div>
+<h2>本月金額總覽（敬業獎金＋餐費）</h2>
+<p class="hint">餐費沿用「統計」的算法；遲到、事假、病假自動帶入。按「明細」可預覽、修改並下載單張圖片。</p>
+<div class="acts" style="margin:8px 0"><button class="btn small" id="sl-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="sl-csv" type="button">匯出彙整 CSV</button></div>
+<div class="card" id="sl-list"></div>
+<p class="hint" id="sl-total"></p>
 <h2>遲到／早退登記</h2>
 <form class="card sl-form" id="sl-form" autocomplete="off">
 <p class="hint" style="margin-top:0">每月初登記上個月的遲到或早退。分鐘 × 每分鐘薪水＝薪資扣款；次數用在敬業獎金（每次 −100）。每分鐘薪水＝（底薪＋技術加給＋小組領導）÷ 30 ÷ 8 ÷ 60。</p>
@@ -512,11 +517,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 <div class="acts"><button class="btn" id="sl-add" type="submit">加入登記</button><button class="btn ghost small" id="sl-cancel" type="button" hidden>取消修改</button></div>
 </form>
 <div id="sl-late"></div>
-<h2>敬業獎金／餐費明細</h2>
-<p class="hint">餐費沿用「統計」的算法；遲到、事假、病假自動帶入。點人員可預覽並下載圖片。</p>
-<div class="acts" style="margin:8px 0"><button class="btn small" id="sl-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="sl-csv" type="button">匯出彙整 CSV</button></div>
-<div class="card" id="sl-list"></div>
-<p class="hint" id="sl-total"></p>
+
 </div>
       <div id="m-people" hidden>
     <div class="card" id="pp-sum"></div>
@@ -2352,6 +2353,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         .then(function(cv){done();return new Promise(function(r){cv.toBlob(r,'image/png')})},function(e){done();throw e});
     });
   }
+  function slFname(ym,u){return (sortedMembers().indexOf(u)+1)+'_'+nameOf(u)+' '+(Number(ym.slice(0,4))-1911)+'年'+Number(ym.slice(5,7))+'月伙食敬業獎金明細'}
   function slSaveBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)}
   function slSave(ym,u,patch){
     var id=ym+'_'+u,prev=S.slips[id]||null,nd=Object.assign({},prev||{},patch,{ym:ym,uid:u});
@@ -2395,7 +2397,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     f.appendChild(txt('出勤備註（額外補充，日期系統已自動帶入）','rA'));f.appendChild(txt('工作態度備註','rB'));f.appendChild(txt('工具車輛備註','rC'));
     f.appendChild(chk('法定假別確認打勾','stat'));
     var dv=el('button','btn','下載這張圖片');dv.type='button';
-    dv.onclick=function(){dv.disabled=true;dv.textContent='產生中…';slPng(ym,u).then(function(b){slSaveBlob(b,ym+'_'+nameOf(u)+'.png')}).catch(fail).then(function(){dv.disabled=false;dv.textContent='下載這張圖片'})};
+    dv.onclick=function(){dv.disabled=true;dv.textContent='產生中…';slPng(ym,u).then(function(b){slSaveBlob(b,slFname(ym,u)+'.png')}).catch(fail).then(function(){dv.disabled=false;dv.textContent='下載這張圖片'})};
     f.appendChild(dv);box.appendChild(f);
     m.addEventListener('click',function(e){if(e.target===m)slClose()});
     document.body.appendChild(m);draw();
@@ -2433,16 +2435,19 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       box.appendChild(card);
     });
     if(!any)box.appendChild(el('p','empty',slRoc(ym)+'還沒有遲到或早退的登記。'));
-    var mm=slMeals(ym),lst=$('sl-list');lst.textContent='';var ts=0;
-    ids.forEach(function(u){
-      var c=slCalc(ym,u,mm);ts+=c.sum;
-      var it=el('div','item sl-row'),mn=el('div','main',nameOf(u));it.appendChild(mn);
-      var sb=el('div','sub','獎金 '+slN(c.bonus)+'　＋　餐費 '+slN(c.meal)+'　＝　'+slN(c.sum)+' 元');it.appendChild(sb);
-      var hint=[];if(c.tot>0)hint.push('扣 '+slN(c.tot));if(c.x.nf)hint.push('非整月');if(c.awolOn)hint.push('曠職');
-      if(hint.length)it.appendChild(el('div','hint',hint.join('　')));
-      var b=el('button','btn ghost small','查看／編輯明細');b.type='button';b.onclick=function(){slOpen(u)};it.appendChild(b);
-      lst.appendChild(it);
+    var mm=slMeals(ym),lst=$('sl-list');lst.textContent='';var ts=0,tb=0,tm=0;
+    var wrap=el('div','stw'),tbl=el('table','stt'),h=el('tr');['姓名','遲到','敬業獎金','餐費','合計',''].forEach(function(x){h.appendChild(el('th',null,x))});tbl.appendChild(h);
+    ids.forEach(function(u,ix){
+      var c=slCalc(ym,u,mm);ts+=c.sum;tb+=c.bonus;tm+=c.meal;
+      var tr=el('tr'),nm=el('td',null,(ix+1)+' '+nameOf(u));
+      var flag=c.x.nf?'（非整月）':c.awolOn?'（曠職）':'';if(flag){var f=el('div','hint',flag);f.style.margin='0';nm.appendChild(f)}
+      tr.appendChild(nm);tr.appendChild(el('td',null,c.ls.count?c.ls.count+' 次／'+c.ls.min+' 分':'—'));
+      var bt=el('td',null,slN(c.bonus));if(c.tot>0){var d=el('div','hint','扣 '+slN(c.tot));d.style.margin='0';bt.appendChild(d)}tr.appendChild(bt);
+      tr.appendChild(el('td',null,slN(c.meal)));var st=el('td',null,slN(c.sum));st.style.fontWeight='700';tr.appendChild(st);
+      var bc=el('td'),b=el('button','sl-lnk','明細');b.type='button';b.onclick=function(){slOpen(u)};bc.appendChild(b);tr.appendChild(bc);tbl.appendChild(tr);
     });
+    var tt=el('tr','tot');['合計','',slN(tb),slN(tm),slN(ts),''].forEach(function(x){tt.appendChild(el('td',null,x))});tbl.appendChild(tt);
+    wrap.appendChild(tbl);lst.appendChild(wrap);
     $('sl-total').textContent='本月合計應撥付：'+slN(ts)+' 元（'+ids.length+' 人）';
   }
   function slReset(){sl.edit=null;$('sl-min').value='';$('sl-note').value='';renderSlip(true)}
@@ -2461,9 +2466,9 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var b=$('sl-zip'),ym=sl.ym,ids=sortedMembers(),mm=slMeals(ym);b.disabled=true;b.textContent='產生中…';
     slNeed('JSZip','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(function(){
       var zip=new window.JSZip(),chain=Promise.resolve();
-      ids.forEach(function(u,i){chain=chain.then(function(){b.textContent='產生中 '+(i+1)+'/'+ids.length;return slPng(ym,u,mm)}).then(function(bl){zip.file(ym+'_'+nameOf(u)+'.png',bl)})});
+      ids.forEach(function(u,i){chain=chain.then(function(){b.textContent='產生中 '+(i+1)+'/'+ids.length;return slPng(ym,u,mm)}).then(function(bl){zip.file(slFname(ym,u)+'.png',bl)})});
       return chain.then(function(){return zip.generateAsync({type:'blob'})});
-    }).then(function(z){slSaveBlob(z,'敬業獎金餐費明細_'+ym+'.zip');toast('已下載')}).catch(fail).then(function(){b.disabled=false;b.textContent='全部下載圖片（ZIP）'});
+    }).then(function(z){slSaveBlob(z,'伙食敬業獎金明細_'+ym+'.zip');toast('已下載')}).catch(fail).then(function(){b.disabled=false;b.textContent='全部下載圖片（ZIP）'});
   };
   $('sl-csv').onclick=function(){
     var ym=sl.ym,mm=slMeals(ym),rows=[['姓名','月份','遲到早退次數','遲到早退分鐘','每分鐘薪水','遲到扣薪','事假天','病假天','曠職','非整月','敬業獎金扣減','敬業獎金實發','餐費補助','合計']];
