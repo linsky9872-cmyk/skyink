@@ -228,6 +228,7 @@ body.ro .compose,body.ro .composeh{display:none}
 .modesw button.on{background:var(--accent);color:var(--accent-ink)}
 body.mgr header.top{border-bottom:2px solid var(--accent)}
 body.mgr nav.tabs [data-tab=leave],body.mgr nav.tabs [data-tab=overtime],body.mgr #rep-form,body.mgr #on-card-wrap{display:none!important}
+.g-tabs{display:flex;gap:6px;margin:0 0 10px}.g-tab{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}.g-tab.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.g-band{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-weight:700;font-size:13px}.g-band i{width:10px;height:10px;border-radius:3px;background:var(--c)}.g-band small{color:var(--muted);font-weight:400}.g-track{position:relative;margin-left:14px;padding-left:22px;border-left:3px solid var(--c)}.g-node{position:relative;margin:0 0 10px}.g-node::before{content:'';position:absolute;left:-30px;top:14px;width:13px;height:13px;border-radius:50%;background:var(--surface);border:3px solid var(--c)}.g-node.has::before{background:var(--c)}.g-head{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer}.g-node.open .g-head{border-color:var(--c)}.g-code{font-weight:800;min-width:34px}.g-bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}.g-bar b{display:block;height:100%;background:var(--c);border-radius:4px}.g-sal{font-weight:700;min-width:58px;text-align:right}.g-cnt{font-size:12px;min-width:36px;text-align:center;padding:1px 8px;border-radius:99px;background:var(--line)}.g-cnt.z{opacity:.55}.g-body{display:none;margin:6px 0 2px;padding:12px;border-radius:12px;border:1px dashed var(--line)}.g-node.open .g-body{display:block}.g-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.g-chip{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line)}.g-chip.add{border-color:var(--c)}.g-sm{font-size:12px;color:var(--muted);margin:0 0 6px}.g-ppl{display:flex;flex-wrap:wrap;gap:8px}.g-p{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:99px;border:1px solid var(--line);font-weight:600}.g-p span{width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-size:12px;display:grid;place-items:center}.g-un{margin:14px 0 6px;padding:10px;border-radius:10px;border:1px dashed var(--amber)}.g-ft{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;align-items:center}.g-ch{font:inherit;font-size:12px;padding:4px 11px;border-radius:99px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}.g-ch.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.g-ev{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.g-d{min-width:76px;font-size:12px;color:var(--muted)}.g-mv{display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap}.g-b{padding:1px 8px;border-radius:99px;font-weight:700;font-size:13px;background:var(--line)}.g-up{color:#1f7a6b;background:#dff1ec;font-weight:700;font-size:12px;padding:1px 8px;border-radius:99px}.g-dn{color:#a4492f;background:#f7e3dc;font-weight:700;font-size:12px;padding:1px 8px;border-radius:99px}
 .stt{width:100%;border-collapse:collapse;font-size:13px}
 .stt th,.stt td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 .stt th:first-child,.stt td:first-child{text-align:left;white-space:normal;min-width:3.6em}
@@ -393,6 +394,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     <p class="hint" id="ot-month" style="margin-top:10px"></p>
   </section>
 
+  <section class="panel" id="p-grade"><div id="grade-root"></div></section>
+
   <section class="panel" id="p-manage">
     <div class="card lock" id="m-lock" hidden>
       <div class="lock-who" id="lk-who"></div>
@@ -505,6 +508,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         <label>組別<select id="add-grp"><option value="A">A 組</option><option value="B">B 組</option></select></label>
       </div>
       <label>到職日（輸入後會自動列出特休區間）<input id="add-hire" type="date"></label>
+      <label>職級（可先不填，之後在師傅卡片補）<select id="add-grade"></select></label>
       <div id="add-preview"></div>
       <button class="btn" type="submit">建立資料</button>
       <p class="hint">建好後，到上方該師傅的卡片設定預設 PIN、薪資。沒有手機的師傅也可以先建資料，讓同組的人替他回報。</p>
@@ -553,6 +557,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   <button data-tab="today">案場</button>
   <button data-tab="leave">請假</button>
   <button data-tab="overtime">加班</button>
+  <button data-tab="grade" id="tab-grade" hidden>職級</button>
   <button data-tab="manage" id="tab-manage" hidden>主管<span class="dot" id="dot" hidden></span></button>
 </div></nav>
 <div id="toast" role="status"></div>
@@ -643,7 +648,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   var T=todayStr();
   $('today-label').textContent=nice(T);
 
-  var S={members:{},links:{},hr:{},leaves:{},ot:{},reports:{},decisions:{},settings:{},sites:{},events:{},pay:{}};
+  var S={members:{},links:{},hr:{},leaves:{},ot:{},reports:{},decisions:{},settings:{},sites:{},events:{},pay:{},grades:{}};
   /* loginId = 登入身分；uid = 綁定到的師傅資料 id（沒綁定時為 null） */
   var db=null,assets=null,loginId=null,uid=null,isAdmin=false,canAdmin=false,viewMode='admin',loadedMembers=false,loadedLinks=false;
   var openStaff={};
@@ -1826,7 +1831,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     });
     if(!shown)d.appendChild(el('p','empty','還沒有處理紀錄。'));
 
-    var sigS=JSON.stringify([S.members,R,S.hr,S.ot,S.decisions,S.pay,T,S.settings&&S.settings.groups,S.settings&&S.settings.order]);
+    var sigS=JSON.stringify([S.members,R,S.hr,S.ot,S.decisions,S.pay,T,S.settings&&S.settings.groups,S.settings&&S.settings.order,S.grades]);
     if(sigs.s!==sigS){
       sigs.s=sigS;
       var st=$('staff');st.textContent='';
@@ -1857,6 +1862,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         var l1=el('label',null,'到職日'),hi=el('input');hi.type='date';hi.value=h.hireDate||'';l1.appendChild(hi);
         var l2=el('label',null,'組別'),gs=el('select');groupIds().forEach(function(g){var o=el('option',null,GL[g]);o.value=g;if(groupOf(u)===g)o.selected=true;gs.appendChild(o)});l2.appendChild(gs);
         r2.appendChild(l1);r2.appendChild(l2);row.appendChild(r2);
+        row.appendChild(gradeBox(u));
         var ps=bl?bl.periods:[],adjMap=Object.assign({},h.adj||{}),sel=0,ai=el('input');
         ps.forEach(function(p,i){if(p.cur)sel=i});
         if(ps.length){
@@ -1952,13 +1958,111 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     syncMe();tryAutoClaim();
     renderHead();renderSites();renderCal();renderBoard();renderOnsite();renderBalance();renderUsage();renderMyLeaves();renderTeamLeaves();renderMyOt();
     crewRep.render();crewOt.render();if(isAdmin)evCrew.render();
-    if(isAdmin)renderManage();
+    if(isAdmin){renderManage();renderGrade()}
     renderGate();setHdr();
   }
   function setHdr(){var hd=document.querySelector('header.top');if(hd)document.documentElement.style.setProperty('--hdr-h',hd.offsetHeight+'px')}
   window.addEventListener('resize',setHdr);
   function schedule(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;renderAll()})}
   function fail(e){var c=e&&e.code;toast(c==='forbidden'?'沒有權限執行這個動作':c==='unauthorized'?'登入已失效，請重新登入':c==='network'?'連線失敗，請檢查網路':(e&&e.message&&c&&c!=='server_error'?e.message:'儲存失敗，請稍後再試'))}
+
+  /* ---------- 職級（薪資階級；只有主管看得到）---------- */
+  var GROW=[[32000,0,0,0],[32000,3000,0,0],[32000,3000,2000,0],[32000,3000,5000,0],[32000,3000,5000,3000],[32000,3000,8000,0],[32000,3000,8000,3000],[32000,3000,10000,0],[32000,3000,10000,3000],[32000,3000,12000,0],[32000,3000,12000,3000],[32000,3000,14000,3000],[32000,3000,15000,5000]];
+  var GBANDS=[{n:'學徒',s:'',c:'#6f9bb5',from:1,to:3},{n:'標準師傅',s:'中工／半技工',c:'#1f7a6b',from:4,to:7},{n:'資深師傅',s:'大工／領班',c:'#b8893a',from:8,to:12},{n:'工地主任',s:'專案工務',c:'#8a4f7d',from:13,to:13}];
+  var gView='chart',gFilter='all',gWho='',gOpen={};
+  function gNum(c){var m=/^E(\d+)$/.exec(c||'');return m?Number(m[1]):0}
+  function gTot(k){var r=GROW[k-1];return r?r[0]+r[1]+r[2]+r[3]:0}
+  function gBand(k){for(var i=0;i<GBANDS.length;i++)if(k>=GBANDS[i].from&&k<=GBANDS[i].to)return GBANDS[i];return GBANDS[0]}
+  function gFill(sel,cur,withEmpty){sel.textContent='';if(withEmpty){var o0=el('option',null,'未設定');o0.value='';sel.appendChild(o0)}for(var k=1;k<=13;k++){var o=el('option',null,'E'+k+'　'+gBand(k).n+'・'+gTot(k).toLocaleString());o.value='E'+k;sel.appendChild(o)}sel.value=cur||''}
+  function gCmp(a,b){return a.d===b.d?((b.at||'')>(a.at||'')?1:-1):(b.d>a.d?1:-1)}
+  function gTag(f,t){var a=gNum(f),b=gNum(t);if(!a)return el('span','g-sm','到職定級');var d=b-a;return el('span',d>0?'g-up':d<0?'g-dn':'g-sm',d>0?('升 '+d+' 級'):d<0?('降 '+(-d)+' 級'):'同級')}
+  (function(){var s=$('add-grade');if(s)gFill(s,'',true)})();
+  function gradeBox(u){
+    var g=S.grades[u]||{},cur=g.grade||'',h=S.hr[u]||{};
+    var box=el('div');box.style.cssText='display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px;margin:8px 0';
+    box.appendChild(el('b',null,'職級（只有主管看得到）'));
+    var r=el('div','row2'),l1=el('label',null,'職級'),sel=el('select');gFill(sel,cur,!cur);l1.appendChild(sel);
+    var l2=el('label',null,cur?'生效日（預設今天）':'生效日（預設到職日）'),di=el('input');di.type='date';di.value=cur?T:(h.hireDate||T);l2.appendChild(di);
+    r.appendChild(l1);r.appendChild(l2);box.appendChild(r);
+    var sb=el('button','btn ghost small',cur?'儲存職級異動':'設定職級');sb.type='button';sb.style.justifySelf='start';
+    sb.onclick=function(){
+      var nv=sel.value,dv=di.value||T;
+      if(!nv){toast('請選擇職級');return}
+      if(nv===cur){toast('職級沒有變動');return}
+      sb.disabled=true;
+      var log=((S.grades[u]&&S.grades[u].log)||[]).concat([{d:dv,from:cur,to:nv,at:new Date().toISOString()}]);
+      db.doc('grades/'+u).set({grade:nv,log:log}).then(function(){toast(nameOf(u)+'：'+(cur?(cur+' → '+nv):('設為 '+nv)))}).catch(fail).then(function(){sb.disabled=false});
+    };
+    box.appendChild(sb);
+    var log=(g.log||[]).slice().sort(gCmp);
+    box.appendChild(el('div','hint',log.length?'職級異動紀錄（只增不改）':'還沒有職級紀錄'));
+    log.forEach(function(e){var ln=el('div','g-sm');ln.appendChild(document.createTextNode(fp(e.d)+'　'+(e.from?(e.from+' → '+e.to):('到職定級 '+e.to))+'　'));if(e.from)ln.appendChild(gTag(e.from,e.to));box.appendChild(ln)});
+    return box;
+  }
+  function gNode(k,b,people){
+    var n=el('div','g-node'+(people.length?' has':'')+(gOpen[k]?' open':''));n.style.setProperty('--c',b.c);
+    var h=el('button','g-head');h.type='button';
+    h.appendChild(el('span','g-code','E'+k));
+    var bar=el('span','g-bar'),bi=el('b');bi.style.width=Math.round(gTot(k)/55000*100)+'%';bar.appendChild(bi);h.appendChild(bar);
+    h.appendChild(el('span','g-sal',gTot(k).toLocaleString()));
+    h.appendChild(el('span','g-cnt'+(people.length?'':' z'),people.length+' 人'));
+    h.onclick=function(){gOpen[k]=n.classList.toggle('open')};n.appendChild(h);
+    var bd=el('div','g-body'),r=GROW[k-1],ch=el('div','g-chips');
+    [['底薪',r[0]],['基本技能',r[1]],['高階技術',r[2]],['小組領導',r[3]]].forEach(function(x,i){if(i&&!x[1])return;ch.appendChild(el('span','g-chip'+(i?' add':''),x[0]+(i?' +':' ')+x[1].toLocaleString()))});
+    bd.appendChild(ch);bd.appendChild(el('p','g-sm','目前在此職級'));
+    if(people.length){var pp=el('div','g-ppl');people.forEach(function(u){var p=el('div','g-p');p.appendChild(el('span',null,Array.from(nameOf(u))[0]||'?'));p.appendChild(document.createTextNode(nameOf(u)));pp.appendChild(p)});bd.appendChild(pp)}
+    else bd.appendChild(el('div','g-sm','目前沒有人'));
+    n.appendChild(bd);return n;
+  }
+  function gChart(card,ids){
+    card.appendChild(el('p','hint','由下往上＝職級升高。點任一職級，看薪資組成與目前人員。'));
+    var by={};ids.forEach(function(u){var gg=S.grades[u],k=gg&&gNum(gg.grade);if(k)(by[k]=by[k]||[]).push(u)});
+    GBANDS.slice().reverse().forEach(function(b){
+      var bh=el('div','g-band');bh.style.setProperty('--c',b.c);bh.appendChild(el('i'));bh.appendChild(document.createTextNode(b.n));if(b.s)bh.appendChild(el('small',null,' '+b.s));card.appendChild(bh);
+      var tr=el('div','g-track');tr.style.setProperty('--c',b.c);
+      for(var k=b.to;k>=b.from;k--)tr.appendChild(gNode(k,b,by[k]||[]));
+      card.appendChild(tr);
+    });
+    var un=ids.filter(function(u){return !(S.grades[u]&&gNum(S.grades[u].grade))});
+    if(un.length){var w=el('div','g-un');w.appendChild(el('b',null,'尚未設定職級（'+un.length+'）'));w.appendChild(el('div','g-sm',un.map(nameOf).join('、')));w.appendChild(el('div','g-sm','到「主管」頁的師傅卡片設定職級。'));card.appendChild(w)}
+    card.appendChild(el('p','hint','伙食津貼 3,000、全勤敬業獎金 2,000 各職級相同，未列入上面的合計。'));
+  }
+  function gLog(card,ids){
+    var evs=[];ids.forEach(function(u){var gg=S.grades[u];((gg&&gg.log)||[]).forEach(function(e){evs.push({u:u,e:e})})});
+    evs.sort(function(a,b){return gCmp(a.e,b.e)});
+    var fl=el('div','g-ft');
+    [['all','全部'],['up','升級'],['dn','降級']].forEach(function(x){var c=el('button','g-ch'+(gFilter===x[0]?' on':''),x[1]);c.type='button';c.onclick=function(){gFilter=x[0];delete sigs.gr;renderGrade()};fl.appendChild(c)});
+    var ws=el('select');ws.style.cssText='width:auto;min-height:0;padding:4px 8px;font-size:12px';
+    var o0=el('option',null,'全部師傅');o0.value='';ws.appendChild(o0);
+    ids.forEach(function(u){var o=el('option',null,nameOf(u));o.value=u;ws.appendChild(o)});ws.value=gWho;
+    ws.onchange=function(){gWho=ws.value;delete sigs.gr;renderGrade()};fl.appendChild(ws);card.appendChild(fl);
+    var shown=0;
+    evs.forEach(function(x){
+      var e=x.e,a=gNum(e.from),b=gNum(e.to);
+      if(gWho&&x.u!==gWho)return;
+      if(gFilter==='up'&&!(a&&b>a))return;
+      if(gFilter==='dn'&&!(a&&b<a))return;
+      shown++;
+      var row=el('div','g-ev');row.appendChild(el('div','g-d',fp(e.d)));
+      var bd=el('div');bd.appendChild(el('div',null,nameOf(x.u))).style.fontWeight='700';
+      var mv=el('div','g-mv');mv.appendChild(el('span','g-b',e.from||'—'));mv.appendChild(document.createTextNode('→'));mv.appendChild(el('span','g-b',e.to||'—'));mv.appendChild(gTag(e.from,e.to));bd.appendChild(mv);
+      if(b){var sm=gTot(b).toLocaleString();if(a){var d=gTot(b)-gTot(a);sm+='（'+(d>=0?'+':'−')+Math.abs(d).toLocaleString()+'）'}bd.appendChild(el('div','g-sm',sm))}
+      row.appendChild(bd);card.appendChild(row);
+    });
+    if(!shown)card.appendChild(el('p','empty',evs.length?'沒有符合的紀錄。':'還沒有職級異動紀錄。'));
+  }
+  function renderGrade(){
+    var root=$('grade-root');if(!root)return;
+    var ids=sortedMembers();
+    var sg=JSON.stringify([S.grades,ids.map(function(u){return [u,nameOf(u)]}),gView,gFilter,gWho]);
+    if(sigs.gr===sg)return;sigs.gr=sg;
+    root.textContent='';
+    var tabs=el('div','g-tabs');
+    [['chart','職級圖'],['log','異動紀錄']].forEach(function(x){var b=el('button','g-tab'+(gView===x[0]?' on':''),x[1]);b.type='button';b.onclick=function(){gView=x[0];delete sigs.gr;renderGrade()};tabs.appendChild(b)});
+    root.appendChild(tabs);
+    var card=el('div','card');root.appendChild(card);
+    if(gView==='chart')gChart(card,ids);else gLog(card,ids);
+  }
 
   /* ---------- 統計：案場工時成本、餐費補助 ---------- */
   var PAY_KEYS=[['base','底薪'],['skill1','基本技術加給'],['skill2','進階技術加給'],['lead','小組領導'],['meal','伙食補助'],['bonus','敬業獎金']];
@@ -2348,7 +2452,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function applyMode(){
     isAdmin=canAdmin&&viewMode==='admin';
     document.body.classList.toggle('mgr',isAdmin);
-    $('tab-manage').hidden=!isAdmin;$('ev-form').hidden=!isAdmin;$('modesw').hidden=true;
+    $('tab-manage').hidden=!isAdmin;$('tab-grade').hidden=!isAdmin;$('ev-form').hidden=!isAdmin;$('modesw').hidden=true;
     document.querySelectorAll('#modesw button').forEach(function(b){var on=b.getAttribute('data-m')===viewMode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
   }
   function setMode(m){
@@ -2357,9 +2461,9 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     location.hash=m==='admin'?'manage':'calendar';showTab();renderGate();schedule();
   }
   document.querySelectorAll('#modesw button').forEach(function(b){b.onclick=function(){setMode(b.getAttribute('data-m'))}});
-  var TABS=['calendar','today','leave','overtime','manage'];
+  var TABS=['calendar','today','leave','overtime','manage','grade'];
   function showTab(){
-    var h=(location.hash||'').slice(1);if(TABS.indexOf(h)<0||(h==='manage'&&!isAdmin)||(isAdmin&&(h==='leave'||h==='overtime')))h='calendar';
+    var h=(location.hash||'').slice(1);if(TABS.indexOf(h)<0||((h==='manage'||h==='grade')&&!isAdmin)||(isAdmin&&(h==='leave'||h==='overtime')))h='calendar';
     TABS.forEach(function(t){$('p-'+t).classList.toggle('on',t===h)});
     document.querySelectorAll('nav.tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tab')===h)});
   }
@@ -2553,7 +2657,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var id='s_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),hd=$('add-hire').value;
     db.doc('members/'+id).set({name:nm,group:$('add-grp').value,managed:true,at:new Date().toISOString()})
       .then(function(){return hd?db.doc('hr/'+id).set({hireDate:hd,adj:{}}):null})
-      .then(function(){$('add-name').value='';$('add-hire').value='';renderAddPreview();toast('已建立：'+nm)}).catch(fail);
+      .then(function(){var g=$('add-grade').value;return g?db.doc('grades/'+id).set({grade:g,log:[{d:hd||T,from:'',to:g,at:new Date().toISOString()}]}):null})
+      .then(function(){$('add-name').value='';$('add-hire').value='';$('add-grade').value='';renderAddPreview();toast('已建立：'+nm)}).catch(fail);
   };
   function saveGroups(list,okMsg){
     if(!db)return Promise.resolve();
@@ -2742,7 +2847,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   };
 
   /* ---------- 連線：Google Apps Script 後端 ---------- */
-  var COLS=['members','hr','leaves','ot','reports','decisions','settings','sites','events','pay'];
+  var COLS=['members','hr','leaves','ot','reports','decisions','settings','sites','events','pay','grades'];
   var STORE={},SUBS={},vers={},authToken=null,pollTimer=null,polling=false;
   COLS.forEach(function(c){STORE[c]={};SUBS[c]=[]});
   var loadedCols={};
@@ -2880,6 +2985,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     sub('decisions',db.collection('decisions'));
     sub('reports',db.collection('reports'));
     sub('pay',db.collection('pay'));
+    sub('grades',db.collection('grades'));
     db.doc('settings/main').onSnapshot(function(snap){S.settings=snap.exists?(snap.data()||{}):{};loadedSettings=true;schedule()});
     try{var sv=JSON.parse(lsGet('skyink_w')||'null');if(sv&&sv.mid&&sv.token)saved=sv}catch(e){}
     var bk=window.BOOT&&window.BOOT.k;
