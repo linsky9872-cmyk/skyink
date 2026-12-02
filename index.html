@@ -2222,7 +2222,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       $('g-wmsg').textContent='';
       var b=el('button','gbtn','我是 '+R[saved.mid].name+'（'+GL[R[saved.mid].group]+'）');b.type='button';b.style.letterSpacing='.04em';
       b.onclick=function(){useSaved()};box.appendChild(b);
-      var rc=el('button','glink','不是我？換一個名字');rc.type='button';rc.onclick=function(){lsSet('skyink_w',null);saved=null;gSig.w='';renderGate()};box.appendChild(rc);
+      var rc=el('button','glink','不是我？換一個名字');rc.type='button';rc.onclick=function(){if(saved)lsSet('skyink_d_'+saved.mid,null);lsSet('skyink_w',null);saved=null;gSig.w='';renderGate()};box.appendChild(rc);
       return;
     }
     var ids=Object.keys(R).sort(function(a,b){var oa=R[a].ord,ob=R[b].ord;if(typeof oa==='number'&&typeof ob==='number'&&oa!==ob)return oa-ob;return (R[a].group+R[a].name).localeCompare(R[b].group+R[b].name,'zh-Hant')});
@@ -2289,7 +2289,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     $('adm-sec').hidden=!(role==='admin'&&meAdm&&meAdm.main);
     authToken=token;uid=mid||null;canAdmin=role==='admin';loginId=mid||'admin';
     mUnlocked=canAdmin;lastAct=Date.now();
-    vers={};poll();startPolling();
+    vers={};if(role==='worker'&&mid)loadCache(mid);
+    poll();startPolling();
     setMode(canAdmin?'admin':'worker');
   }
   function useSaved(){
@@ -2776,6 +2777,28 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       notify(c);
     });
     loadedLinks=true;
+    saveCache();
+  }
+  /* 師傅手機的資料快取：下次開啟先顯示上次的資料，再背景更新（主管不快取） */
+  function saveCache(){
+    if(!uid||canAdmin)return;
+    clearTimeout(saveCache.t);
+    saveCache.t=setTimeout(function(){
+      if(!uid||canAdmin)return;
+      try{var d={};COLS.forEach(function(c){d[c]=STORE[c]});lsSet('skyink_d_'+uid,JSON.stringify({v:1,vers:vers,data:d,at:Date.now()}))}catch(e){}
+    },400);
+  }
+  function loadCache(mid){
+    try{
+      var o=JSON.parse(lsGet('skyink_d_'+mid)||'null');
+      if(!o||o.v!==1||!o.data||!o.vers)return false;
+      var got=0;COLS.forEach(function(c){if(o.data[c]&&typeof o.data[c]==='object'){STORE[c]=o.data[c];loadedCols[c]=true;got++}});
+      if(!got)return false;
+      if(loadedCols.members)loadedMembers=true;
+      loadedLinks=true;vers=o.vers;
+      COLS.forEach(function(c){if(loadedCols[c])notify(c)});
+      return true;
+    }catch(e){return false}
   }
   function poll(){
     if(!authToken||polling)return Promise.resolve();
