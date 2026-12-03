@@ -3259,11 +3259,12 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     if(cr.length<2){box.hidden=true;return}
     box.hidden=false;box.textContent='';
     var t=el('div','sub','誰現在離場？取消勾選的人會繼續留在現場');t.style.marginBottom='6px';box.appendChild(t);
-    var wrap=el('div');wrap.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px';
+    var wrap=el('div');wrap.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px';
     cr.forEach(function(u){
-      var lb=el('label');lb.style.cssText='display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line,#ddd);border-radius:999px;cursor:pointer';
-      var cb=document.createElement('input');cb.type='checkbox';cb.checked=!stayOn[u];
-      cb.onchange=function(){if(cb.checked)delete stayOn[u];else stayOn[u]=1;var n=cr.length-leaversOf(s).length;btnTxt(s)};
+      var lb=el('label');lb.style.cssText='display:inline-flex;flex-direction:row;align-items:center;gap:8px;width:auto;margin:0;padding:9px 16px;border-radius:999px;cursor:pointer;white-space:nowrap;font-size:16px;font-weight:600;line-height:1.2;border:1.5px solid #ccc;background:#fff;color:#999';
+      var cb=document.createElement('input');cb.type='checkbox';cb.checked=!stayOn[u];cb.style.cssText='width:18px;height:18px;margin:0;flex:none;accent-color:#e8590c';
+      var paint=function(){lb.style.background=cb.checked?'#fff1e6':'#fff';lb.style.borderColor=cb.checked?'#e8590c':'#ccc';lb.style.color=cb.checked?'#222':'#999'};
+      cb.onchange=function(){if(cb.checked)delete stayOn[u];else stayOn[u]=1;paint();btnTxt(s)};paint();
       lb.appendChild(cb);lb.appendChild(document.createTextNode(nameOf(u)));wrap.appendChild(lb);
     });
     box.appendChild(wrap);btnTxt(s);
