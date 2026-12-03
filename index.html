@@ -673,6 +673,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       <form id="g-aform" style="display:grid;gap:12px">
         <label id="g-aid-wrap" hidden>主管帳號<select id="g-aid"></select></label>
         <label>主管密碼<input id="g-pw" type="password" autocomplete="current-password" required></label>
+        <label style="display:flex;flex-direction:row;align-items:center;gap:8px;width:auto;font-size:14px"><input id="g-rem" type="checkbox" checked style="width:18px;height:18px;margin:0;flex:none"><span style="white-space:normal">記住這台裝置（只在你自己的手機／電腦勾選，下次不用再輸入密碼）</span></label>
         
         <button class="gbtn" type="submit" id="g-abtn">進入</button>
         <p class="gerr" id="g-err" hidden></p>
@@ -3149,7 +3150,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     $('adm-sec').hidden=!(role==='admin'&&meAdm&&meAdm.main);
     authToken=token;uid=mid||null;canAdmin=role==='admin';loginId=mid||'admin';
     mUnlocked=canAdmin;lastAct=Date.now();
-    vers={};if(role==='worker'&&mid)loadCache(mid);
+    vers={};if(role==='worker'&&mid)loadCache(mid);else if(role==='admin'&&lsGet('skyink_ad'))loadCache('admin');
     if(boot){try{applySync(boot)}catch(e){}}   /* 登入時順便帶回的資料：直接用，不用再等一趟 */
     poll();startPolling();
     setMode(canAdmin?'admin':'worker');
@@ -3169,9 +3170,23 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       lsSet('skyink_w',null);saved=null;authToken=null;toast('登入已失效，請重新輸入 PIN');renderGate();
     });
   }
+  function useSavedAdmin(){
+    var sa=null;try{sa=JSON.parse(lsGet('skyink_ad')||'null')}catch(e){}
+    if(!sa||!sa.token)return false;
+    authToken=sa.token;meAdm={aid:sa.aid||'',name:sa.name||'',main:!!sa.main};
+    var quick=!!lsGet('skyink_d_admin');
+    if(quick)afterLogin('admin',null,sa.token);
+    rpc('whoami',{}).then(function(){if(!quick)afterLogin('admin',null,sa.token)}).catch(function(e){
+      if(quick)return;
+      autoIn=false;gSig.w='';
+      if(e&&e.code==='network'){authToken=null;toast('連線不穩，請稍後再試');renderGate();return}
+      lsSet('skyink_ad',null);lsSet('skyink_d_admin',null);authToken=null;gStep='admin';toast('登入已過期，請重新輸入密碼');renderGate();
+    });
+    return true;
+  }
   function doLogout(){
     stopPolling();$('pinmod').hidden=true;$('g-chpin').hidden=true;
-    var t=authToken,wasAdmin=canAdmin;
+    var t=authToken,wasAdmin=canAdmin;if(wasAdmin){lsSet('skyink_ad',null);lsSet('skyink_d_admin',null)}
     if(wasAdmin&&t){try{rpc('logout',{})}catch(e){}}
     authToken=null;uid=null;canAdmin=false;isAdmin=false;mUnlocked=false;loginId=null;meAdm=null;$('adm-sec').hidden=true;$('adm-sec').open=false;
     COLS.forEach(function(c){STORE[c]={};notify(c)});vers={};
@@ -3199,8 +3214,11 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     ev.preventDefault();$('g-err').hidden=true;
     var btn=$('g-abtn');btn.disabled=true;btn.textContent='登入中…';
     authToken=null;
-    rpc('loginAdmin',{aid:$('g-aid').value||undefined,password:$('g-pw').value}).then(function(r){
-      $('g-pw').value='';meAdm={aid:r.aid||'',name:r.name||'',main:!!r.main};if(r.aid)lsSet('skyink_aid',r.aid);afterLogin('admin',null,r.token,r.boot);
+    var remember=$('g-rem').checked;
+    rpc('loginAdmin',{aid:$('g-aid').value||undefined,password:$('g-pw').value,remember:remember}).then(function(r){
+      $('g-pw').value='';meAdm={aid:r.aid||'',name:r.name||'',main:!!r.main};if(r.aid)lsSet('skyink_aid',r.aid);
+      if(remember)lsSet('skyink_ad',JSON.stringify({token:r.token,aid:r.aid||'',name:r.name||'',main:!!r.main}));else{lsSet('skyink_ad',null);lsSet('skyink_d_admin',null)}
+      afterLogin('admin',null,r.token,r.boot);
     }).catch(function(e){gErr((e&&e.message)||'登入失敗，請稍後再試。')})
       .then(function(){btn.disabled=false;btn.textContent='進入'});
   };
@@ -3613,7 +3631,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     rpc('changeAdminPassword',{old:$('pw-old').value,pw:n1}).then(function(){['pw-old','pw-new','pw-new2'].forEach(function(i){$(i).value=''});toast('密碼已更新')}).catch(fail);
   };
   ['pointerdown','keydown'].forEach(function(t){document.addEventListener(t,function(){lastAct=Date.now()},true)});
-  setInterval(function(){if(canAdmin&&Date.now()-lastAct>15*60*1000){showGateOut('home')}},30000);
+  setInterval(function(){if(canAdmin&&!lsGet('skyink_ad')&&Date.now()-lastAct>15*60*1000){showGateOut('home')}},30000);
   $('site-form').onsubmit=function(ev){
     ev.preventDefault();if(!db)return;
     var nm=$('site-name').value.trim();if(!nm)return;
@@ -3673,11 +3691,12 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   }
   /* 師傅手機的資料快取：下次開啟先顯示上次的資料，再背景更新（主管不快取） */
   function saveCache(){
-    if(!uid||canAdmin)return;
+    var ck=canAdmin?(lsGet('skyink_ad')?'admin':''):uid;
+    if(!ck)return;
     clearTimeout(saveCache.t);
     saveCache.t=setTimeout(function(){
-      if(!uid||canAdmin)return;
-      try{var d={};COLS.forEach(function(c){d[c]=STORE[c]});lsSet('skyink_d_'+uid,JSON.stringify({v:1,vers:vers,data:d,at:Date.now()}))}catch(e){}
+      var ck2=canAdmin?(lsGet('skyink_ad')?'admin':''):uid;if(!ck2)return;
+      try{var d={};COLS.forEach(function(c){d[c]=STORE[c]});lsSet('skyink_d_'+ck2,JSON.stringify({v:1,vers:vers,data:d,at:Date.now()}))}catch(e){}
     },400);
   }
   function loadCache(mid){
@@ -3775,6 +3794,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       /* 有上次的名單快取：先用它，馬上可操作；背景再更新 */
       R={};cr.forEach(function(m){R[m.id]=m;if(m.group&&m.groupName)GLx[m.group]=m.groupName});rosterReady=true;gSig.w='';
       loadRoster().catch(function(){});
+      if(lsGet('skyink_ad')){autoIn=true;renderGate();if(useSavedAdmin())return;autoIn=false}
       if(saved&&R[saved.mid]){autoIn=true;renderGate();useSaved(true);return}
       renderGate();return;
     }
