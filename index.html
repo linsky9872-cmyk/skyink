@@ -276,6 +276,7 @@ body.mgr nav.tabs [data-tab=leave],body.mgr nav.tabs [data-tab=overtime],body.mg
 .sl-fm{display:grid;gap:10px;margin-top:12px}.sl-fm label{display:grid;gap:4px;font-size:13px;color:var(--muted)}.sl-fm .sl-ck{display:flex;align-items:center;gap:6px;color:var(--ink)}.sl-fm .sl-ck input{width:auto;min-height:0}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .py-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px}.py-grid .sl-ck{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px}.py-grid .sl-ck input{width:auto;min-height:0}.sl-chip{cursor:pointer;font:inherit;font-size:12px}
 .sg-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.sg-h{text-align:center;font-size:12px;color:var(--muted);font-weight:700}.sg-c{display:grid!important;gap:2px;font-size:11px;color:var(--muted);text-align:center}.sg-c input{width:100%;min-height:40px;padding:4px!important;text-align:center;font-size:15px}.sg-c.we{opacity:.8}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;display:grid;gap:8px}.ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pno{color:var(--muted);font-size:13px}.pn{font-size:18px}.pg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pk{background:var(--bg);border-radius:10px;padding:8px 10px}.pk small{display:block;color:var(--muted);font-size:12px}.pk b{font-size:16px}.pr{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px}.ptabs{display:flex;gap:6px}.ptab{flex:1;padding:9px 4px;border-radius:10px;border:0;background:var(--accent-tint);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}.ptab.on{background:var(--accent);color:var(--accent-ink)}.ppanel{display:grid;gap:10px;background:var(--bg);border-radius:10px;padding:10px}.ppanel>div{display:grid;gap:10px}
 </style>
 </head>
 <body>
@@ -1899,25 +1900,25 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       });
       if(!ids.length)st.appendChild(el('p','empty','還沒有師傅資料，請先在上方建立。'));
       ids.forEach(function(u){
-        var row=el('details','staff'),h=S.hr[u]||{},bl=balanceOf(u);
-        row.open=!!openStaff[u];row.ontoggle=function(){openStaff[u]=row.open};
-        var hp=R[u]&&R[u].hasPin,cur=bl&&bl.cur,hasPay=payTotal(u)>0;
-        var smy=el('summary'),sl=el('div','sl'),nl=el('div');nl.appendChild(el('b',null,nameOf(u)));nl.appendChild(document.createTextNode(' '));
-        nl.appendChild(el('span',grpCls(groupOf(u)),GL[groupOf(u)]));
-        sl.appendChild(nl);sl.appendChild(el('span','arr','▶'));smy.appendChild(sl);
-        var ch=el('div','chips');
-        ch.appendChild(el('span','chip '+(hp?'ok':'pending'),hp?'PIN 已設':'PIN 未設'));
-        ch.appendChild(el('span','chip '+(h.hireDate?'ok':'pending'),h.hireDate?('到職 '+fp(h.hireDate)):'到職日未設'));
-        ch.appendChild(el('span','chip '+(R[u]&&R[u].hasLink?'ok':'grp'),R[u]&&R[u].hasLink?'有專屬連結':'無專屬連結'));
-        ch.appendChild(el('span','chip '+(hasPay?'ok':'pending'),hasPay?('時薪 '+Math.round(hourlyOf(u))):'薪資未設'));
-        ch.appendChild(el('span','chip '+(cur?'ok':'grp'),cur?('特休剩 '+fh(cur.remain/8)+' 天'):(bl?'尚無特休':'無特休資料')));
-        ch.appendChild(el('span','chip grp','本月加班 '+otMonthCount(u)+' 次'));
-        smy.appendChild(ch);row.appendChild(smy);
+        var card=el('div','pcard'),row=el('div','ppanel'),h=S.hr[u]||{},bl=balanceOf(u);
+var hp=R[u]&&R[u].hasPin,cur=bl&&bl.cur,hasPay=payTotal(u)>0;
+var secE=el('div'),secL=el('div'),secP=el('div');
+var gr=(S.grades[u]||{}).grade;
+var hd=el('div','ph');hd.appendChild(el('span','pno',String(ids.indexOf(u)+1)));hd.appendChild(el('b','pn',nameOf(u)));
+hd.appendChild(el('span',grpCls(groupOf(u)),GL[groupOf(u)]));
+hd.appendChild(el('span','chip '+(gr?'ok':'pending'),gr?(gr+'・'+gBand(gNum(gr)).n):'職級未設'));
+card.appendChild(hd);
+var pg0=S.pay[u]||{};
+var kg=el('div','pg');
+[['到職日',h.hireDate?fp(h.hireDate):'未設'],['特休剩餘',cur?(fh(cur.remain/8)+' 天'):(bl?'尚無':'—')],['月薪',hasPay?Math.round(payTotal(u)).toLocaleString():'未設'],['時薪',hasPay?String(Math.round(hourlyOf(u))):'—']].forEach(function(x){var k=el('div','pk');k.appendChild(el('small',null,x[0]));k.appendChild(el('b',null,x[1]));kg.appendChild(k)});
+card.appendChild(kg);
+[['投保薪資','ins'],['勞保費','lab'],['健保費','hea']].forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x[0]));r.appendChild(el('b',null,Number(pg0[x[1]])?Number(pg0[x[1]]).toLocaleString():'未填'));card.appendChild(r)});
+if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el('span','chip pending','PIN 未設'));if(!h.hireDate)wn.appendChild(el('span','chip pending','到職日未設'));if(!hasPay)wn.appendChild(el('span','chip pending','薪資未設'));card.appendChild(wn)}
         var r2=el('div','row2');
         var l1=el('label',null,'到職日'),hi=el('input');hi.type='date';hi.value=h.hireDate||'';l1.appendChild(hi);
         var l2=el('label',null,'組別'),gs=el('select');groupIds().forEach(function(g){var o=el('option',null,GL[g]);o.value=g;if(groupOf(u)===g)o.selected=true;gs.appendChild(o)});l2.appendChild(gs);
-        r2.appendChild(l1);r2.appendChild(l2);row.appendChild(r2);
-        row.appendChild(gradeBox(u));
+        r2.appendChild(l1);r2.appendChild(l2);secE.appendChild(r2);
+        secE.appendChild(gradeBox(u));
         var ps=bl?bl.periods:[],adjMap=Object.assign({},h.adj||{}),sel=0,ai=el('input');
         ps.forEach(function(p,i){if(p.cur)sel=i});
         if(ps.length){
@@ -1925,10 +1926,10 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
           ps.forEach(function(p,i){var o=el('option',null,fp(p.start)+' ~ '+fp(p.end)+(p.cur?'（當期）':p.future?'（未開始）':''));o.value=String(i);ps2.appendChild(o)});
           ps2.value=String(sel);ai.type='number';ai.step='0.5';ai.value=Number(adjMap[akey(ps[sel].start)])||0;
           ps2.onchange=function(){adjMap[akey(ps[sel].start)]=Number(ai.value)||0;sel=Number(ps2.value);ai.value=Number(adjMap[akey(ps[sel].start)])||0};
-          l3.appendChild(ps2);l3.appendChild(ai);row.appendChild(l3);
+          l3.appendChild(ps2);l3.appendChild(ai);secL.appendChild(l3);
         }
-        var dt=el('details'),sm=el('summary',null,'特休區間明細');sm.style.cursor='pointer';sm.style.fontSize='13px';dt.appendChild(sm);renderPeriods(dt,bl?bl.periods:null);row.appendChild(dt);
-        var pdt=el('details'),psm=el('summary',null,'薪資與時薪（只有主管看得到）');psm.style.cursor='pointer';psm.style.fontSize='13px';pdt.appendChild(psm);
+        var dt=el('div');renderPeriods(dt,bl?bl.periods:null);secL.appendChild(dt);
+        var pdt=el('div');
         var pay=S.pay[u]||{},pin_={},pg=el('div','row2');pg.style.marginTop='8px';
         PAY_KEYS.forEach(function(k){var lb=el('label',null,k[1]+'（月）'),ii=el('input');ii.type='number';ii.min='0';ii.step='1';ii.inputMode='numeric';ii.value=pay[k[0]]!=null&&pay[k[0]]!==''?pay[k[0]]:'';pin_[k[0]]=ii;lb.appendChild(ii);pg.appendChild(lb)});
         pdt.appendChild(pg);
@@ -1940,24 +1941,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         PAY_KEYS.forEach(function(k){pin_[k[0]].oninput=showHr});showHr();
         var pvb=el('button','btn ghost small','儲存薪資');pvb.type='button';
         pvb.onclick=function(){var d={};PAY_KEYS.forEach(function(k){d[k[0]]=Number(pin_[k[0]].value)||0});['ins','lab','hea'].forEach(function(k){d[k]=Number(ins_[k].value)||0});pvb.disabled=true;db.doc('pay/'+u).set(d).then(function(){toast('已儲存 '+nameOf(u)+' 的薪資')}).catch(fail).then(function(){pvb.disabled=false})};
-        pdt.appendChild(pvb);row.appendChild(pdt);
-        var lkBox=el('div');lkBox.style.cssText='display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px';
-        lkBox.appendChild(el('b',null,'專屬連結（師傅點開就登入，不用輸入 PIN）'));
-        lkBox.appendChild(el('div','hint',(R[u]&&R[u].hasLink)?'已產生連結。傳給師傅後，請他用 Safari／Chrome 開啟並「加入主畫面」。連結等同密碼，請只傳給本人。':'還沒有連結。'));
-        var lkOut=el('input');lkOut.readOnly=true;lkOut.hidden=true;lkOut.onclick=function(){lkOut.select()};
-        var lkRow=el('div','acts');
-        function showLink(url){lkOut.value=url;lkOut.hidden=false;lkOut.select();cpb.hidden=false}
-        var gb=el('button','btn ghost small',(R[u]&&R[u].hasLink)?'顯示連結':'產生連結');gb.type='button';
-        gb.onclick=function(){gb.disabled=true;rpc('makeLink',{mid:u}).then(function(r){showLink(r.url);return loadRoster()}).catch(fail).then(function(){gb.disabled=false})};
-        var cpb=el('button','btn small','複製連結');cpb.type='button';cpb.hidden=true;
-        cpb.onclick=function(){var t=lkOut.value;function fb(){lkOut.select();try{document.execCommand('copy');toast('已複製')}catch(e){toast('請長按選取後複製')}}try{navigator.clipboard.writeText(t).then(function(){toast('已複製連結')},fb)}catch(e){fb()}};
-        var nb=el('button','btn ghost small','重新產生（舊的失效）');nb.type='button';var nArm=false;
-        nb.onclick=function(){if(!nArm){nArm=true;nb.textContent='再按一次確認';return}nb.disabled=true;rpc('makeLink',{mid:u,renew:true}).then(function(r){showLink(r.url);toast('已重新產生，舊連結失效');return loadRoster()}).catch(fail).then(function(){nb.disabled=false;nArm=false;nb.textContent='重新產生（舊的失效）'})};
-        var rb2=el('button','btn bad small','停用連結');rb2.type='button';rb2.hidden=!(R[u]&&R[u].hasLink);var rArm=false;
-        rb2.onclick=function(){if(!rArm){rArm=true;rb2.textContent='再按一次確認停用';return}rpc('revokeLink',{mid:u}).then(function(){toast('已停用連結');return loadRoster()}).catch(fail)};
-        lkRow.appendChild(gb);lkRow.appendChild(cpb);if(R[u]&&R[u].hasLink){lkRow.appendChild(nb);lkRow.appendChild(rb2)}
-        lkBox.appendChild(lkRow);lkBox.appendChild(lkOut);row.appendChild(lkBox);
-        if(hp&&meAdm&&meAdm.main){
+        pdt.appendChild(pvb);secP.appendChild(pdt);
+                if(hp&&meAdm&&meAdm.main){
           var vr=el('div');vr.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0';
           var vb=el('button','btn ghost small','查看目前 PIN');vb.type='button';var vo=el('b');vo.style.cssText='font-size:18px;letter-spacing:.15em';
           vb.onclick=function(){
@@ -1968,7 +1953,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
               else toast('看不到：PIN 是設定前建立、或師傅已自己改過。需要的話請重設一次')
             }).catch(fail).then(function(){vb.disabled=false});
           };
-          vr.appendChild(vb);vr.appendChild(vo);row.appendChild(vr);
+          vr.appendChild(vb);vr.appendChild(vo);secE.appendChild(vr);
         }
         var pl=el('label',null,'預設 PIN（4 到 8 位數字；師傅第一次登入要自己改。重設會讓他的手機重新登入並再改一次）'),pi=el('input');
         pi.type='text';pi.inputMode='numeric';pi.autocomplete='off';pi.placeholder=hp?'輸入新 PIN 以重設':'輸入 PIN';
@@ -1978,7 +1963,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
           pb.disabled=true;
           rpc('setPin',{mid:u,pin:v}).then(function(){toast(nameOf(u)+' 的 PIN 已設定，請私下告訴他');pi.value='';return loadRoster()}).catch(fail).then(function(){pb.disabled=false});
         };
-        pl.appendChild(pi);row.appendChild(pl);row.appendChild(pb);
+        pl.appendChild(pi);secE.appendChild(pl);secE.appendChild(pb);
         var acts=el('div','acts');
         var sv=el('button','btn small','儲存');sv.type='button';
         sv.onclick=function(){
@@ -1995,7 +1980,12 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
           db.doc('members/'+u).delete().then(function(){toast('已刪除');loadRoster()}).catch(fail);
         };
         acts.appendChild(rm);
-        row.appendChild(acts);st.appendChild(row);
+        row.appendChild(secE);row.appendChild(secL);row.appendChild(secP);row.appendChild(acts);
+var tabs=el('div','ptabs'),tbs={};
+function cur2(){return typeof openStaff[u]==='string'?openStaff[u]:''}
+function show(){var o=cur2();row.hidden=!o;secE.hidden=o!=='E';secL.hidden=o!=='L';secP.hidden=o!=='P';acts.hidden=!(o==='E'||o==='L');for(var k in tbs)tbs[k].classList.toggle('on',k===o)}
+[['E','編輯資料'],['L','特休明細'],['P','薪資設定']].forEach(function(x){var tb=el('button','ptab',x[1]);tb.type='button';tbs[x[0]]=tb;tb.onclick=function(){openStaff[u]=cur2()===x[0]?'':x[0];show()};tabs.appendChild(tb)});
+show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       });
     }
   }
