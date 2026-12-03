@@ -2289,15 +2289,19 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     return {list:L,count:Object.keys(seen).length,min:mins,rate:r,ded:Math.round(mins*r)};
   }
   function slLeave(ym,u,type){
-    var set={},days=0,dates=[],seen={};
+    var set={},days=0,dates=[],seen={},w={};
     baseDays(ym,u).forEach(function(d){set[d]=1});
     Object.keys(S.leaves).forEach(function(id){
       var l=S.leaves[id];if(l.uid!==u||l.type!==type||statusOf(id)!=='approved')return;
-      var e=l.end||l.start,d=l.start,g=0;
-      while(d<=e&&g<400){if(set[d]&&!seen[d]){seen[d]=1;days+=(l.part==='am'||l.part==='pm')?0.5:1;dates.push(d)}d=addDays(d,1);g++}
+      var dc=decisionOf(id),hrs=(dc&&dc.hours!=null&&dc.hours!=='')?Number(dc.hours):Number(l.hours);
+      var e=l.end||l.start,d=l.start,g=0,n=0,list=[];
+      while(d<=e&&g<400){var wd=parse(d).getUTCDay();if(wd>=1&&wd<=5)n++;if(set[d])list.push(d);d=addDays(d,1);g++}
+      var wt=(hrs>0&&n>0)?Math.min(1,hrs/8/n):1;
+      list.forEach(function(x){if(!seen[x]){seen[x]=1;days+=wt;w[x]=wt;dates.push(x)}});
     });
-    dates.sort();return {days:days,dates:dates};
+    dates.sort();return {days:days,dates:dates,w:w};
   }
+  function slMdw(d,w){return slMd(d)+((w&&w[d]!=null&&w[d]<1)?'（半天）':'')}
   var SL_DEF={awol:0,nf:false,cmp:0,trash:0,uni:0,dirty:0,mess:0,lost:0,rA:'',rB:'',rC:'',dep:'',stat:true};
   var SL_NUM={awol:1,cmp:1,trash:1,uni:1,dirty:1,mess:1,lost:1};
   function slDoc(ym,u){
@@ -2338,8 +2342,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function slHtml(ym,u,c){
     var x=c.x,rem=[],lb=c.ls.list.filter(function(l){return l.min>0}).map(function(l){return (l.kind==='遲到'?'':'早退 ')+slMd(l.date)});
     if(lb.length)rem.push(lb.join('、'));
-    if(c.sk.dates.length)rem.push('病假 '+c.sk.dates.map(slMd).join('、'));
-    if(c.pe.dates.length)rem.push('事假 '+c.pe.dates.map(slMd).join('、'));
+    if(c.sk.dates.length)rem.push('病假 '+c.sk.dates.map(function(d){return slMdw(d,c.sk.w)}).join('、'));
+    if(c.pe.dates.length)rem.push('事假 '+c.pe.dates.map(function(d){return slMdw(d,c.pe.w)}).join('、'));
     if(x.rA)rem.push(x.rA);
     var remA=rem.map(slEsc).join('<br>');
     var cat1=c.awolOn?'-2,000 元（曠職）':(c.attSub>0?'-'+slN(c.attSub)+' 元'+(c.attSub>=1000?'（上限）':''):'0 元');
@@ -2514,7 +2518,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function pyMonthEnd(ym){return ym+'-'+pad(new Date(Date.UTC(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0)).getUTCDate())}
   function pyLeaveInfo(ym,u){
     var rows=[];
-    LV_TYPES.forEach(function(t){var r=slLeave(ym,u,t);if(r.dates.length)rows.push({t:t,days:r.days,dates:r.dates})});
+    LV_TYPES.forEach(function(t){var r=slLeave(ym,u,t);if(r.dates.length)rows.push({t:t,days:r.days,dates:r.dates,w:r.w})});
     var me=pyMonthEnd(ym),p=periodAt(u,me),sp=null;
     if(p){
       var used=0,dts=[];
@@ -2557,7 +2561,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var rowsB=c.B.map(function(x,i){return '<div class="row'+(i===0?' f':'')+(x[1]===0?' z':'')+'"><span>'+slEsc(x[0])+'</span><b>'+slN(x[1])+'</b></div>'}).join('');
     var ot=c.dates.map(function(d){return '<div>'+pyMd(d)+'<b>'+slD(Number(c.od[d])||0)+'</b></div>'}).join('');
     var sp=c.leave.sp,lvRows=c.leave.rows,have={};lvRows.forEach(function(r){have[r.t]=1});
-    var lv=lvRows.map(function(r){return '<span>'+slEsc(r.t)+'：</span>'+r.dates.map(pyMd).join('、')+'（'+slD(r.days)+' 天）'}).join('<br>');
+    var lv=lvRows.map(function(r){return '<span>'+slEsc(r.t)+'：</span>'+r.dates.map(function(d){return slMdw(d,r.w)}).join('、')+'（'+slD(r.days)+' 天）'}).join('<br>');
     ['事假','病假','喪假'].forEach(function(t){if(!have[t])lv+=(lv?'<br>':'')+'<span>'+t+'：</span>無'});
     var spH=sp?'<div class="kv"><div>今年可休<b>'+slD(sp.total)+' 日</b></div><div>今年已休<b>'+slD(sp.used)+' 日</b></div><div>遞延特休<b>'+slD(sp.carry)+' 日</b></div><div>今年未休<b>'+slD(sp.remain)+' 日</b></div></div><div class="lv" style="margin-top:10px"><span>特休期間：</span>'+slEsc(sp.label)+'<br><span>已請特休日：</span>'+(sp.dates.length?sp.dates.map(pyMd).join('、'):'無')+'</div>':'<div class="lv">尚無特休資料（未滿六個月或未填到職日）</div>';
     return '<div class="pyp"><style>'+PYCSS+'</style>'
