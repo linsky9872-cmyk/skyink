@@ -2874,6 +2874,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   }
   /* ----- 師傅端：我的明細 ----- */
   var mineOpen={};
+  window.addEventListener('hashchange',function(){sigs.mine='';schedule()});window.addEventListener('resize',function(){sigs.mine='';schedule()});
   function pubPng(html,w,scale,bg){
     return slNeed('html2canvas','https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js').then(function(){
       var host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:'+w+'px;background:'+bg;
@@ -2900,11 +2901,11 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
         b.onclick=function(){mineOpen[x.id]=!mineOpen[x.id];sigs.mine='';renderMine()};
         card.appendChild(b);
         if(!mineOpen[x.id])return;
-        var pv=el('div'),inner=el('div'),w=Math.max(200,Math.min(window.innerWidth-56,k[2])),sc=w/k[2];
-        pv.style.cssText='overflow:hidden;width:'+w+'px';
-        inner.style.cssText='width:'+k[2]+'px;transform-origin:0 0;transform:scale('+sc+')';
+        var pv=el('div'),inner=el('div');
+        pv.style.cssText='overflow:hidden;width:100%';
+        inner.style.cssText='width:'+k[2]+'px;transform-origin:0 0';
         inner.innerHTML=x.d.html;pv.appendChild(inner);card.appendChild(pv);
-        setTimeout(function(){if(inner.firstChild)pv.style.height=Math.round(inner.firstChild.offsetHeight*sc)+'px'},0);
+        setTimeout(function(){var w=pv.clientWidth||Math.min(window.innerWidth-56,k[2]),sc=Math.min(1,w/k[2]);inner.style.transform='scale('+sc+')';if(inner.firstChild)pv.style.height=Math.round(inner.firstChild.offsetHeight*sc)+'px'},0);
         var dl=el('button','btn small','下載這張圖片');dl.type='button';dl.style.justifySelf='start';
         dl.onclick=function(){dl.disabled=true;dl.textContent='產生中…';pubPng(x.d.html,k[2],k[3],k[4]).then(function(bl){slSaveBlob(bl,(Number(ym.slice(0,4))-1911)+'年'+Number(ym.slice(5,7))+'月'+k[5]+'.png')}).catch(fail).then(function(){dl.disabled=false;dl.textContent='下載這張圖片'})};
         card.appendChild(dl);
