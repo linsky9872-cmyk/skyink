@@ -327,6 +327,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     <h2 class="composeh">目前在場</h2>
     <div class="compose card" id="on-card" hidden>
       <div id="on-info"></div>
+      <div id="on-who" hidden></div>
       <div class="row2">
         <label>離場時間<input id="on-end" type="time"></label>
         <label>備註（選填）<input id="on-note" autocomplete="off" placeholder="例：明天要補料"></label>
@@ -3251,6 +3252,23 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       return o.date===s.date&&o.site===s.site&&(o.kind||'site')==='site'&&!o.endTime&&crewOf(o).indexOf(uid)>=0&&!decisionOf(id)});
   }
   var curOn='';
+  var stayOn={};
+  function leaversOf(s){return crewOf(s).filter(function(u){return !stayOn[u]})}
+  function buildWho(s){
+    var box=$('on-who'),cr=crewOf(s);
+    if(cr.length<2){box.hidden=true;return}
+    box.hidden=false;box.textContent='';
+    var t=el('div','sub','誰現在離場？取消勾選的人會繼續留在現場');t.style.marginBottom='6px';box.appendChild(t);
+    var wrap=el('div');wrap.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px';
+    cr.forEach(function(u){
+      var lb=el('label');lb.style.cssText='display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line,#ddd);border-radius:999px;cursor:pointer';
+      var cb=document.createElement('input');cb.type='checkbox';cb.checked=!stayOn[u];
+      cb.onchange=function(){if(cb.checked)delete stayOn[u];else stayOn[u]=1;var n=cr.length-leaversOf(s).length;btnTxt(s)};
+      lb.appendChild(cb);lb.appendChild(document.createTextNode(nameOf(u)));wrap.appendChild(lb);
+    });
+    box.appendChild(wrap);btnTxt(s);
+  }
+  function btnTxt(s){var b=$('on-out');if(b.disabled)return;var st=crewOf(s).length-leaversOf(s).length;b.textContent=st>0?'離場打卡（'+leaversOf(s).length+' 人離場，'+st+' 人留場）':'離場打卡'}
   function renderOnsite(){
     var s=myOpen(),all=mySessions();
     $('on-card').hidden=!s;$('rep-form').hidden=inMine();
@@ -3266,8 +3284,9 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       info.appendChild(el('div','sub','抵達 '+s.startTime+(s.date<T?'（'+nice(s.date)+'，忘記離場？請填實際離場時間）':'')));
       info.appendChild(el('div','sub','一起：'+crewNames(s)));
       if(matchOt(s).length){var mo=el('div','sub','你有這個案場的加班申請，離場打卡會一併回報加班離場。');mo.style.color='var(--ok)';info.appendChild(mo)}
-      if(curOn!==s.id){curOn=s.id;$('on-end').value=nowHM();$('on-note').value=s.note||'';$('rp-on').checked=false;$('rp-box').hidden=true;$('rp-work').value='';$('rp-mat').value=''}
-    }else curOn='';
+      if(curOn!==s.id){curOn=s.id;$('on-end').value=nowHM();$('on-note').value=s.note||'';$('rp-on').checked=false;$('rp-box').hidden=true;$('rp-work').value='';$('rp-mat').value='';stayOn={}}
+      buildWho(s);
+    }else{curOn='';stayOn={};$('on-who').hidden=true}
     if(!$('rep-start').dataset.t)$('rep-start').value=nowHM();
     $('rep-start').max=nowHM();$('on-end').max=(s&&s.date===T)?nowHM():'';
   }
@@ -3297,15 +3316,17 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     var end=$('on-end').value;if(!end){toast('請填離場時間');return}
     if(s.date===T&&toMin(end)<toMin(s.startTime)){toast('離場時間不能早於到場時間');return}
     if(s.date===T&&toMin(end)>toMin(nowHM())){toast('離場時間不能晚於現在');return}
-    if(s.date===T){var cl=sessConflict(crewOf(s),s.date,s.startTime,end,s.id);if(cl.length){toast(cl.join('、')+' 在這段時間已有別的案場打卡，離場時間請重新確認');return}}
+    var lvs=leaversOf(s);if(!lvs.length){toast('請至少勾選一位要離場的人');return}
+    if(s.date===T){var cl=sessConflict(lvs,s.date,s.startTime,end,s.id);if(cl.length){toast(cl.join('、')+' 在這段時間已有別的案場打卡，離場時間請重新確認');return}}
     var rpOn=$('rp-on').checked,rpWork=$('rp-work').value.trim(),rpMat=$('rp-mat').value.trim();
     if(rpOn&&!rpWork){toast('小型修繕要填寫施作內容');$('rp-work').focus();return}
     var btn=$('on-out');btn.disabled=true;btn.textContent='打卡中…';
     var files=repPhotos?repPhotos.files():[];
+    var stayN=crewOf(s).length-lvs.length;
     uploadAll(files,{date:s.date,site:s.site,who:nameOf(uid),tag:rpOn?'修繕':'',offset:(s.photos||[]).length}).then(function(ids){
-      return db.collection('reports').doc(s.id).update(Object.assign({endTime:end,note:$('on-note').value.trim(),photos:(s.photos||[]).concat(ids),outBy:uid,outAt:new Date().toISOString()},rpOn?{repair:{work:rpWork,mat:rpMat}}:{}))
-        .then(function(){return Promise.all(matchOt(s).map(function(id){return db.collection('ot').doc(id).update({endTime:end,endPhotos:ids,syncedFrom:s.id})}))});
-    }).then(function(n){if(repPhotos)repPhotos.clear();$('on-note').value='';$('rp-on').checked=false;$('rp-box').hidden=true;$('rp-work').value='';$('rp-mat').value='';toast(n&&n.length?'已離場打卡，加班離場也一併回報':'已離場打卡')})
+      return (stayN?rpc('leaveSome',{id:s.id,who:lvs,end:end,note:$('on-note').value.trim(),photos:ids,repair:rpOn?{work:rpWork,mat:rpMat}:null}).then(function(r){localApply('reports',r.id,r.data);localApply('reports',r.restId,r.rest)}):db.collection('reports').doc(s.id).update(Object.assign({endTime:end,note:$('on-note').value.trim(),photos:(s.photos||[]).concat(ids),outBy:uid,outAt:new Date().toISOString()},rpOn?{repair:{work:rpWork,mat:rpMat}}:{})))
+        .then(function(){return Promise.all((stayOn[uid]?[]:matchOt(s)).map(function(id){return db.collection('ot').doc(id).update({endTime:end,endPhotos:ids,syncedFrom:s.id})}))});
+    }).then(function(n){if(repPhotos)repPhotos.clear();$('on-note').value='';$('rp-on').checked=false;$('rp-box').hidden=true;$('rp-work').value='';$('rp-mat').value='';stayOn={};toast(stayN?'已離場打卡，其他人繼續留在現場':(n&&n.length?'已離場打卡，加班離場也一併回報':'已離場打卡'))})
       .catch(fail).then(function(){btn.disabled=false;btn.textContent='離場打卡'});
   };
   $('leave-form').onsubmit=function(ev){
