@@ -1910,7 +1910,7 @@ hd.appendChild(el('span','chip '+(gr?'ok':'pending'),gr?(gr+'・'+gBand(gNum(gr)
 card.appendChild(hd);
 var pg0=S.pay[u]||{};
 var kg=el('div','pg');
-[['到職日',h.hireDate?fp(h.hireDate):'未設'],['特休剩餘',cur?(fh(cur.remain/8)+' 天'):(bl?'尚無':'—')],['月薪',hasPay?Math.round(payTotal(u)).toLocaleString():'未設'],['時薪',hasPay?String(Math.round(hourlyOf(u))):'—']].forEach(function(x){var k=el('div','pk');k.appendChild(el('small',null,x[0]));k.appendChild(el('b',null,x[1]));kg.appendChild(k)});
+[['到職日',h.hireDate?fp(h.hireDate):'未設'],['特休剩餘',cur?(fh(cur.remain/8)+' 天'):(bl?'尚無':'—')],['月薪',hasPay?Math.round(salaryOf(u)).toLocaleString():'未設'],['時薪',hasPay?String(Math.round(hourlyOf(u))):'—']].forEach(function(x){var k=el('div','pk');k.appendChild(el('small',null,x[0]));k.appendChild(el('b',null,x[1]));kg.appendChild(k)});
 card.appendChild(kg);
 [['投保薪資','ins'],['勞保費','lab'],['健保費','hea']].forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x[0]));r.appendChild(el('b',null,Number(pg0[x[1]])?Number(pg0[x[1]]).toLocaleString():'未填'));card.appendChild(r)});
 if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el('span','chip pending','PIN 未設'));if(!h.hireDate)wn.appendChild(el('span','chip pending','到職日未設'));if(!hasPay)wn.appendChild(el('span','chip pending','薪資未設'));card.appendChild(wn)}
@@ -1937,7 +1937,7 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
         [['ins','投保薪資'],['lab','勞保費（月）'],['hea','健保費（月）']].forEach(function(k){var lb=el('label',null,k[1]),ii=el('input');ii.type='number';ii.min='0';ii.step='1';ii.inputMode='numeric';ii.value=pay[k[0]]!=null&&pay[k[0]]!==''?pay[k[0]]:'';ins_[k[0]]=ii;lb.appendChild(ii);insg.appendChild(lb)});
         pdt.appendChild(insg);pdt.appendChild(el('p','hint','勞保、健保滿一個月後每月固定；入職不滿一個月時，在「薪資明細」的該月明細另外填實際金額。'));
         var hl=el('p','hint');pdt.appendChild(hl);
-        function showHr(){var t=0;PAY_KEYS.forEach(function(k){t+=Number(pin_[k[0]].value)||0});hl.textContent='月薪合計 '+Math.round(t).toLocaleString()+' 元　→　時薪 '+(t>0?(Math.round(t/30/8*100)/100).toLocaleString():'0')+' 元（合計 ÷ 30 ÷ 8）'}
+        function showHr(){var t=0;PAY_KEYS.forEach(function(k){if(k[0]!=='meal'&&k[0]!=='bonus')t+=Number(pin_[k[0]].value)||0});hl.textContent='月薪（底薪＋技術加給＋領導，不含伙食與敬業獎金）'+Math.round(t).toLocaleString()+' 元　→　時薪 '+(t>0?(Math.round(t/30/8*100)/100).toLocaleString():'0')+' 元（合計 ÷ 30 ÷ 8）'}
         PAY_KEYS.forEach(function(k){pin_[k[0]].oninput=showHr});showHr();
         var pvb=el('button','btn ghost small','儲存薪資');pvb.type='button';
         pvb.onclick=function(){var d={};PAY_KEYS.forEach(function(k){d[k[0]]=Number(pin_[k[0]].value)||0});['ins','lab','hea'].forEach(function(k){d[k]=Number(ins_[k].value)||0});pvb.disabled=true;db.doc('pay/'+u).set(d).then(function(){toast('已儲存 '+nameOf(u)+' 的薪資')}).catch(fail).then(function(){pvb.disabled=false})};
@@ -2119,7 +2119,8 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   var MEAL_DAY=150,MEAL_NIGHT=150,NIGHT_AFTER=19*60,LUNCH_A=12*60,LUNCH_B=13*60;
   var st={ym:T.slice(0,7),all:false};
   function payTotal(u){var p=S.pay[u];if(!p)return 0;return PAY_KEYS.reduce(function(s,k){return s+(Number(p[k[0]])||0)},0)}
-  function hourlyOf(u){var t=payTotal(u);return t>0?t/30/8:0}
+  function salaryOf(u){var p=S.pay[u];if(!p)return 0;return PAY_KEYS.reduce(function(s,k){return (k[0]==='meal'||k[0]==='bonus')?s:s+(Number(p[k[0]])||0)},0)}
+  function hourlyOf(u){var t=salaryOf(u);return t>0?t/30/8:0}
   function sessHours(r){
     if(!r.startTime||!r.endTime)return null;
     var a=toMin(r.startTime),b=toMin(r.endTime);if(b<a)b+=1440;
