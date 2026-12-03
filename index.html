@@ -277,6 +277,7 @@ body.mgr nav.tabs [data-tab=leave],body.mgr nav.tabs [data-tab=overtime],body.mg
 .py-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px}.py-grid .sl-ck{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px}.py-grid .sl-ck input{width:auto;min-height:0}.sl-chip{cursor:pointer;font:inherit;font-size:12px}
 .sg-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.sg-h{text-align:center;font-size:12px;color:var(--muted);font-weight:700}.sg-c{display:grid!important;gap:2px;font-size:11px;color:var(--muted);text-align:center}.sg-c input{width:100%;min-height:40px;padding:4px!important;text-align:center;font-size:15px}.sg-c.we{opacity:.8}
 .pcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;display:grid;gap:8px}.ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pno{color:var(--muted);font-size:13px}.pn{font-size:18px}.pg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pk{background:var(--bg);border-radius:10px;padding:8px 10px}.pk small{display:block;color:var(--muted);font-size:12px}.pk b{font-size:16px}.pr{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px}.ptabs{display:flex;gap:6px}.ptab{flex:1;padding:9px 4px;border-radius:10px;border:0;background:var(--accent-tint);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}.ptab.on{background:var(--accent);color:var(--accent-ink)}.ppanel{display:grid;gap:10px;background:var(--bg);border-radius:10px;padding:10px}.ppanel>div{display:grid;gap:10px}
+.aw-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.aw-h{text-align:center;font-size:12px;color:var(--muted)}.aw-c{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;display:grid;align-content:center;justify-items:center;padding:2px;cursor:pointer}.aw-c small{font-size:10px;color:var(--accent);font-weight:700}.aw-c.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.aw-c.on small{color:var(--accent-ink)}
 </style>
 </head>
 <body>
@@ -536,6 +537,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 <div class="acts" style="margin:8px 0"><button class="btn small" id="py-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="py-csv" type="button">匯出彙整 CSV</button></div>
 <div class="card" id="py-list"></div>
 <p class="hint" id="py-total"></p>
+<h2>外地津貼（日曆）</h2>
+<div class="card" id="py-away"></div>
 <h2>加班時數登記</h2>
 <form class="card sl-form" id="py-form" autocomplete="off">
 <p class="hint" style="margin-top:0">依實際打卡時間登記。同組加班時數一樣時，按組別一鍵勾選整組，一次登記；請假或時數不同的人取消勾選，另外單獨登記。加班費：時薪＝（底薪＋技術加給＋指導加給）÷ 30 ÷ 8，每天前 2 小時 ×4/3，之後 ×5/3。</p>
@@ -2208,7 +2211,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
         dt.appendChild(mkTable(['人員','工時','成本'],Object.keys(o.people).map(function(u){var p=o.people[u];return [nameOf(u),fh(p.hours),hourlyOf(u)>0?money(p.cost):'未設薪資']})))});
       box.appendChild(dt);
     }
-    var note='工時＝離場－到場，打卡跨過 12:00–13:00 會扣掉重疊的午休；時薪＝月薪合計 ÷ 30 ÷ 8；同行的每個人各自用自己的時薪計算。';
+    var note='工時＝離場－到場，打卡跨過 12:00–13:00 會扣掉重疊的午休；時薪＝（底薪＋技術加給＋指導加給）÷ 30 ÷ 8；同行的每個人各自用自己的時薪計算。';
     if(cd.open)note+='　另有 '+cd.open+' 筆還沒離場打卡，未計入。';
     if(cd.miss.length)note+='　以下人員未設定薪資，成本未計：'+cd.miss.map(nameOf).join('、')+'。';
     box.appendChild(el('p','hint',note));
@@ -2514,10 +2517,67 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   function pyNum(v){return Number(v)||0}
   function pyDoc(ym,u){
     var d=S.slips[ym+'_'+u]||{};
-    return {allow:pyNum(d.allow),lpay:(d.lpay===undefined||d.lpay===null||d.lpay==='')?pyCashAuto(ym,u):pyNum(d.lpay),cpay:pyNum(d.cpay),addN:d.addN||'其他應發',addV:pyNum(d.addV),subN:d.subN||'其他應扣',subV:pyNum(d.subV),
+    return {allow:(d.allow===undefined||d.allow===null||d.allow==='')?pyAway(ym,u):pyNum(d.allow),lpay:(d.lpay===undefined||d.lpay===null||d.lpay==='')?pyCashAuto(ym,u):pyNum(d.lpay),cpay:pyNum(d.cpay),addN:d.addN||'其他應發',addV:pyNum(d.addV),subN:d.subN||'其他應扣',subV:pyNum(d.subV),
       labM:(d.labM===undefined||d.labM===null||d.labM==='')?'':pyNum(d.labM),heaM:(d.heaM===undefined||d.heaM===null||d.heaM==='')?'':pyNum(d.heaM)};
   }
   function pyCashAuto(ym,u){var ps=periodsOf(u);if(!ps)return 0;var h=0;ps.forEach(function(p){if(!p.future&&p.end<T&&p.end.slice(0,7)===ym)h+=p.oldLeft+p.cash});return h>0?Math.round(h*Math.round(slSalary(u)/240)):0}
+  var pyAwayG='';
+  function awayDoc(ym){var d=S.slips['away_'+ym];return (d&&d.days)||{}}
+  function awayMark(ym,date,g){
+    var days=JSON.parse(JSON.stringify(awayDoc(ym))),a=days[date]||[],i=a.indexOf(g);
+    if(i>=0)a.splice(i,1);else a.push(g);
+    if(a.length)days[date]=a;else delete days[date];
+    var prev=S.slips['away_'+ym]||null,nd={ym:ym,days:days};
+    localApply('slips','away_'+ym,nd);renderPay(true);
+    return db.doc('slips/away_'+ym).set(nd).catch(function(e){localApply('slips','away_'+ym,prev);renderPay(true);fail(e)});
+  }
+  function renderAway(ym){
+    var box=$('py-away');if(!box)return;box.textContent='';
+    var ids=sortedMembers(),gs=groupIds().filter(function(g){return ids.some(function(u){return groupOf(u)===g})});
+    if(!gs.length){box.appendChild(el('p','empty','還沒有組別。'));return}
+    if(gs.indexOf(pyAwayG)<0)pyAwayG=gs[0];
+    var days=awayDoc(ym);
+    box.appendChild(el('p','hint','先選組別，再點日期：那天該組在外地，每人每天 150 元。實際算給「該組、當天沒請假」的師傅；週五如果有報加班到晚上 7 點後，當天不重複補貼。'));
+    var chips=el('div','sl-chips');
+    gs.forEach(function(g){var b=el('button','sl-chip'+(g===pyAwayG?' a':''),GL[g]);b.type='button';b.onclick=function(){pyAwayG=g;renderAway(ym)};chips.appendChild(b)});
+    box.appendChild(chips);
+    var grid=el('div','aw-grid');
+    ['一','二','三','四','五','六','日'].forEach(function(w){grid.appendChild(el('div','aw-h',w))});
+    var last=Number(pyMonthEnd(ym).slice(8)),wd1=(parse(ym+'-01').getUTCDay()+6)%7;
+    for(var k=0;k<wd1;k++)grid.appendChild(el('div'));
+    for(var n=1;n<=last;n++){(function(n){
+      var d=ym+'-'+pad(n),a=days[d]||[],b=el('button','aw-c'+(a.indexOf(pyAwayG)>=0?' on':''));b.type='button';
+      b.appendChild(el('span',null,String(n)));
+      if(a.length)b.appendChild(el('small',null,a.map(function(g){return String(GL[g]).replace(/\s*組$/,'')}).join('')));
+      b.onclick=function(){awayMark(ym,d,pyAwayG)};grid.appendChild(b);
+    })(n)}
+    box.appendChild(grid);
+    var sum=gs.map(function(g){var c=0;Object.keys(days).forEach(function(d){if((days[d]||[]).indexOf(g)>=0)c++});return GL[g]+' '+c+' 天'});
+    box.appendChild(el('p','hint','本月在外地：'+sum.join('、')+'（尚未扣除請假與週五加班）'));
+  }
+  function pyNight(ym,u){
+    var night={};
+    Object.keys(S.ot).forEach(function(id){
+      var o=S.ot[id];if(statusOf(id)!=='approved'||String(o.date).slice(0,7)!==ym||crewOf(o).indexOf(u)<0)return;
+      var t=o.kind==='remote'?(o.t3||o.endTime):o.endTime;
+      if(isNightEnd(o,t))night[o.date]=1;
+    });
+    return night;
+  }
+  function pyAway(ym,u){
+    var days=awayDoc(ym),g=groupOf(u),night=pyNight(ym,u),lv={};
+    Object.keys(S.leaves).forEach(function(id){
+      var l=S.leaves[id];if(l.uid!==u||statusOf(id)!=='approved')return;
+      var e=l.end||l.start,d=l.start,c=0;while(d<=e&&c<400){lv[d]=1;d=addDays(d,1);c++}
+    });
+    var n=0;
+    Object.keys(days).forEach(function(d){
+      if((days[d]||[]).indexOf(g)<0||lv[d])return;
+      if(parse(d).getUTCDay()===5&&night[d])return;
+      n++;
+    });
+    return n*150;
+  }
   function pyOtDays(ym,u){var d=S.otd[ym+'_'+u];return (d&&d.days)||{}}
   function pyOtPay(hourly,h){var a=Math.min(h,2),b=Math.max(0,h-2);return hourly*4/3*a+hourly*5/3*b}
   function pyMonthEnd(ym){return ym+'-'+pad(new Date(Date.UTC(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0)).getUTCDate())}
@@ -2533,7 +2593,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     return {rows:rows,sp:sp};
   }
   function pyCalc(ym,u){
-    var pay=S.pay[u]||{},dc=pyDoc(ym,u),base=slSalary(u),hourly=Math.round(base/30/8),day=base/30;
+    var pay=S.pay[u]||{},dc=pyDoc(ym,u),base=slSalary(u),hourly=Math.round(base/30/8),day=Math.round(base/30);
     var od=pyOtDays(ym,u),dates=Object.keys(od).sort(),hrs=0,opay=0;
     dates.forEach(function(d){var h=Number(od[d])||0;hrs+=h;opay+=pyOtPay(hourly,h)});
     opay=Math.round(opay);hrs=Math.round(hrs*100)/100;
@@ -2621,7 +2681,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       l.appendChild(i);return l;
     }
     f.appendChild(el('div','hint','底薪、加給、加班費、請假扣款、遲到早退都自動計算；下面是每月需要時才填的項目。'));
-    var g1=el('div','row2');g1.appendChild(inp('外地津貼','allow','number',d.allow||''));g1.appendChild(inp('入帳日期','dep','date',slDoc(ym,u).dep));f.appendChild(g1);
+    var g1=el('div','row2');g1.appendChild(inp('外地津貼（空白＝依日曆自動算）','allow','number',d.allow||''));g1.appendChild(inp('入帳日期','dep','date',slDoc(ym,u).dep));f.appendChild(g1);
     var g2=el('div','row2');g2.appendChild(inp('未休特別休假工資','lpay','number',d.lpay||''));g2.appendChild(inp('未補休折發工資','cpay','number',d.cpay||''));f.appendChild(g2);
     var g3=el('div','row2');g3.appendChild(inp('其他應發名稱','addN','text',d.addN==='其他應發'?'':d.addN,'例：專案獎金'));g3.appendChild(inp('其他應發金額','addV','number',d.addV||''));f.appendChild(g3);
     var g4=el('div','row2');g4.appendChild(inp('其他應扣名稱','subN','text',d.subN==='其他應扣'?'':d.subN,'例：福利金'));g4.appendChild(inp('其他應扣金額','subV','number',d.subV||''));f.appendChild(g4);
@@ -2655,7 +2715,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     if(!isAdmin||!$('m-py'))return;
     var sg=pySig();if(!force&&sg===pyLast)return;pyLast=sg;
     var ym=py.ym,ids=sortedMembers();
-    $('py-title').textContent=slRoc(ym);pyForm();
+    $('py-title').textContent=slRoc(ym);pyForm();renderAway(ym);
     var d=$('py-date');d.min=ym+'-01';d.max=pyMonthEnd(ym);if(!d.value||d.value.slice(0,7)!==ym)d.value=ym+'-01';
     var lst=$('py-list');lst.textContent='';
     var wrap=el('div','stw'),tbl=el('table','stt'),h=el('tr');['姓名','應發','應扣','實領',''].forEach(function(x){h.appendChild(el('th',null,x))});tbl.appendChild(h);
