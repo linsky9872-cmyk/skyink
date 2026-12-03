@@ -746,7 +746,10 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function crewOf(r){return (r.crew&&r.crew.length)?r.crew:(r.uid?[r.uid]:[])}
   function crewNames(r){return crewOf(r).map(nameOf).join('、')}
   function byOf(r){return r.by||r.uid}
-  function sortedMembers(){
+  function resignOf(u){return (S.members[u]&&S.members[u].resign)||''}
+  function sortedMembers(){return allMembers().filter(function(u){var r=resignOf(u);return !(r&&r<T)})}
+  function membersFor(ym){return allMembers().filter(function(u){var r=resignOf(u);return !r||r>=ym+'-01'})}
+  function allMembers(){
     var o=(S.settings&&Array.isArray(S.settings.order))?S.settings.order:[];
     return Object.keys(S.members).sort(function(a,b){
       var ia=o.indexOf(a),ib=o.indexOf(b);
@@ -756,7 +759,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   }
   /* ---- 師傅排序（拖曳或 ▲▼），存在 settings/main.order，全站名單共用 ---- */
   var ordWork=null,ordTimer=0,ordDrag=false;
-  function ordIds(){return ordWork||sortedMembers()}
+  function ordIds(){return ordWork||allMembers()}
   function queueOrder(){
     clearTimeout(ordTimer);
     ordTimer=setTimeout(function(){
@@ -854,7 +857,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     });
     return out;
   }
-  function periodsOf(u){var h=S.hr[u]||{};return periodsCalc(h.hireDate,h.adj,u)}
+  function periodsOf(u){var h=S.hr[u]||{},ps=periodsCalc(h.hireDate,h.adj,u),R=resignOf(u);if(ps&&R){ps=ps.filter(function(p){return p.start<=R});if(!ps.length)return null}return ps}
   function periodAt(u,date){
     var ps=periodsOf(u);if(!ps)return null;
     for(var i=0;i<ps.length;i++)if(date>=ps[i].start&&date<=ps[i].end)return ps[i];
@@ -1910,7 +1913,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     if(sigs.s!==sigS){
       sigs.s=sigS;
       var st=$('staff');st.textContent='';
-      var ids=sortedMembers();
+      var ids=allMembers();
       var sm=$('pp-sum');sm.textContent='';
       var noPin=ids.filter(function(u){return !(R[u]&&R[u].hasPin)}),noHire=ids.filter(function(u){return !(S.hr[u]&&S.hr[u].hireDate)}),noPay=ids.filter(function(u){return !(payTotal(u)>0)});
       sm.appendChild(el('div','main','共 '+ids.length+' 位師傅'+(noPin.length+noHire.length+noPay.length?'':'　設定都完成了')));
@@ -1938,6 +1941,8 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
         var l1=el('label',null,'到職日'),hi=el('input');hi.type='date';hi.value=h.hireDate||'';l1.appendChild(hi);
         var l2=el('label',null,'組別'),gs=el('select');groupIds().forEach(function(g){var o=el('option',null,GL[g]);o.value=g;if(groupOf(u)===g)o.selected=true;gs.appendChild(o)});l2.appendChild(gs);
         r2.appendChild(l1);r2.appendChild(l2);secE.appendChild(r2);
+        var lr=el('label',null,'離職日（留空＝在職；離職後不能登入、不出現在選人名單，歷史資料保留）'),ri=el('input');ri.type='date';ri.value=resignOf(u);lr.appendChild(ri);secE.appendChild(lr);
+        if(resignOf(u)){var rn=el('div','hint','這位師傅離職日是 '+resignOf(u)+(resignOf(u)<T?'（已離職）':'')+'。離職當月薪資依在職天數比例計算，沒休完的特休自動換發工資。');rn.style.color='var(--amber)';secE.appendChild(rn)}
         secE.appendChild(gradeBox(u));
         var ps=bl?bl.periods:[],adjMap=Object.assign({},h.adj||{}),cashMap=Object.assign({},h.cash||{}),sel=0,ai=el('input'),ci=el('input');
         ps.forEach(function(p,i){if(p.cur)sel=i});
@@ -1992,7 +1997,7 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
           sv.disabled=true;
           if(ps.length){adjMap[akey(ps[sel].start)]=Number(ai.value)||0;cashMap[akey(ps[sel].start)]=Math.max(0,Number(ci.value)||0)}
           db.doc('hr/'+u).set({hireDate:hi.value||null,adj:adjMap,cash:cashMap})
-            .then(function(){return db.doc('members/'+u).update({group:gs.value})})
+            .then(function(){return db.doc('members/'+u).update({group:gs.value,resign:ri.value||null})})
             .then(function(){toast('已儲存')}).catch(fail).then(function(){sv.disabled=false});
         };
         acts.appendChild(sv);
@@ -2125,7 +2130,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   }
   function renderGrade(){
     var root=$('grade-root');if(!root)return;
-    var ids=sortedMembers();
+    var ids=allMembers();
     var sg=JSON.stringify([S.grades,ids.map(function(u){return [u,nameOf(u)]}),gView,gFilter,gWho]);
     if(sigs.gr===sg)return;sigs.gr=sg;
     root.textContent='';
@@ -2180,7 +2185,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   }
   function mealData(ym){
     var out=[];
-    sortedMembers().forEach(function(u){
+    membersFor(ym).forEach(function(u){
       var days=baseDays(ym,u),set={};days.forEach(function(d){set[d]=1});
       var ded={},tot=0,seen={};
       Object.keys(S.leaves).forEach(function(id){
@@ -2401,7 +2406,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
         .then(function(cv){done();return new Promise(function(r){cv.toBlob(r,'image/png')})},function(e){done();throw e});
     });
   }
-  function slFname(ym,u){return (sortedMembers().indexOf(u)+1)+'_'+nameOf(u)+' '+(Number(ym.slice(0,4))-1911)+'年'+Number(ym.slice(5,7))+'月伙食敬業獎金明細'}
+  function slFname(ym,u){return (allMembers().indexOf(u)+1)+'_'+nameOf(u)+' '+(Number(ym.slice(0,4))-1911)+'年'+Number(ym.slice(5,7))+'月伙食敬業獎金明細'}
   function slSaveBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)}
   function slSave(ym,u,patch){
     var id=ym+'_'+u,prev=S.slips[id]||null,nd=Object.assign({},prev||{},patch,{ym:ym,uid:u});
@@ -2453,7 +2458,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   function slSig(){return JSON.stringify([sl.ym,sl.edit,S.pubs,S.lates,S.slips,S.pay,S.leaves,S.decisions,S.ot,S.members,S.hr,S.settings&&S.settings.holidays,S.settings&&S.settings.order])}
   function slFormFill(){
     var s=$('sl-who');if(!s)return;
-    var cur=s.value,ids=sortedMembers(),key=ids.join('|')+'|'+ids.map(nameOf).join('|');
+    var cur=s.value,ids=membersFor(sl.ym),key=ids.join('|')+'|'+ids.map(nameOf).join('|');
     if(s.getAttribute('data-k')!==key){s.setAttribute('data-k',key);s.textContent='';ids.forEach(function(u){var o=el('option',null,nameOf(u));o.value=u;s.appendChild(o)});if(cur&&ids.indexOf(cur)>=0)s.value=cur}
     var d=$('sl-date');d.min=sl.ym+'-01';d.max=sl.ym+'-'+pad(new Date(Date.UTC(Number(sl.ym.slice(0,4)),Number(sl.ym.slice(5,7)),0)).getUTCDate());
     if(!d.value||d.value.slice(0,7)!==sl.ym)d.value=sl.ym+'-01';
@@ -2465,7 +2470,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     $('sl-title').textContent=slRoc(sl.ym);slFormFill();sgRender();renderPub('sl');
     var ed=sl.edit&&S.lates[sl.edit]?sl.edit:null;if(sl.edit&&!ed)sl.edit=null;
     $('sl-add').textContent=ed?'儲存修改':'加入登記';$('sl-cancel').hidden=!ed;
-    var ym=sl.ym,ids=sortedMembers(),box=$('sl-late');box.textContent='';
+    var ym=sl.ym,ids=membersFor(ym),box=$('sl-late');box.textContent='';
     var any=false;
     ids.forEach(function(u){
       var st=slLateStat(ym,u);if(!st.list.length)return;any=true;
@@ -2511,7 +2516,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     p.then(function(){toast(sl.edit?'已修改':'已登記：'+nameOf(o.uid)+' '+slMd(o.date)+' '+o.kind+' '+o.min+' 分');sl.edit=null;$('sl-min').value='';$('sl-note').value='';renderSlip(true)}).catch(fail).then(function(){b.disabled=false});
   };
   $('sl-zip').onclick=function(){
-    var b=$('sl-zip'),ym=sl.ym,ids=sortedMembers(),mm=slMeals(ym);b.disabled=true;b.textContent='產生中…';
+    var b=$('sl-zip'),ym=sl.ym,ids=membersFor(ym),mm=slMeals(ym);b.disabled=true;b.textContent='產生中…';
     slNeed('JSZip','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(function(){
       var zip=new window.JSZip(),chain=Promise.resolve();
       ids.forEach(function(u,i){chain=chain.then(function(){b.textContent='產生中 '+(i+1)+'/'+ids.length;return slPng(ym,u,mm)}).then(function(bl){zip.file(slFname(ym,u)+'.png',bl)})});
@@ -2520,7 +2525,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   };
   $('sl-csv').onclick=function(){
     var ym=sl.ym,mm=slMeals(ym),rows=[['姓名','月份','遲到早退次數','遲到早退分鐘','每分鐘薪水','遲到扣薪','事假天','病假天','曠職','非整月','敬業獎金扣減','敬業獎金實發','餐費補助','合計']];
-    sortedMembers().forEach(function(u){var c=slCalc(ym,u,mm);rows.push([nameOf(u),ym,c.ls.count,c.ls.min,c.ls.rate,c.ls.ded,c.pe.days,c.sk.days,c.x.awol,c.x.nf?'是':'',c.tot,c.bonus,c.meal,c.sum])});
+    membersFor(sl.ym).forEach(function(u){var c=slCalc(ym,u,mm);rows.push([nameOf(u),ym,c.ls.count,c.ls.min,c.ls.rate,c.ls.ded,c.pe.days,c.sk.days,c.x.awol,c.x.nf?'是':'',c.tot,c.bonus,c.meal,c.sum])});
     var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n');
     slSaveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'獎金餐費彙整_'+ym+'.csv');
   };
@@ -2534,7 +2539,8 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     return {allow:(d.allow===undefined||d.allow===null||d.allow==='')?pyAway(ym,u):pyNum(d.allow),lpay:(d.lpay===undefined||d.lpay===null||d.lpay==='')?pyCashAuto(ym,u):pyNum(d.lpay),cpay:pyNum(d.cpay),addN:d.addN||'其他應發',addV:pyNum(d.addV),subN:d.subN||'其他應扣',subV:pyNum(d.subV),
       labM:(d.labM===undefined||d.labM===null||d.labM==='')?'':pyNum(d.labM),heaM:(d.heaM===undefined||d.heaM===null||d.heaM==='')?'':pyNum(d.heaM)};
   }
-  function pyCashAuto(ym,u){var ps=periodsOf(u);if(!ps)return 0;var h=0;ps.forEach(function(p){if(!p.future&&p.end<T&&p.end.slice(0,7)===ym)h+=p.oldLeft+p.cash});return h>0?Math.round(h*Math.round(slSalary(u)/240)):0}
+  function pyResignF(ym,u){var R=resignOf(u);if(!R||R.slice(0,7)!==ym)return 1;if(R>=pyMonthEnd(ym))return 1;return Math.min(Number(R.slice(8)),30)/30}
+  function pyCashAuto(ym,u){var ps=periodsOf(u);if(!ps)return 0;var h=0,R=resignOf(u),rm=R&&R.slice(0,7)===ym;ps.forEach(function(p){if(rm&&R>=p.start&&R<=p.end){h+=Math.max(0,p.remain);return}if(!p.future&&p.end<T&&p.end.slice(0,7)===ym)h+=p.oldLeft+p.cash});return h>0?Math.round(h*Math.round(slSalary(u)/240)):0}
   var pyAwayG='';
   function awayDoc(ym){var d=S.slips['away_'+ym];return (d&&d.days)||{}}
   function awayMark(ym,date,g){
@@ -2547,7 +2553,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   }
   function renderAway(ym){
     var box=$('py-away');if(!box)return;box.textContent='';
-    var ids=sortedMembers(),gs=groupIds().filter(function(g){return ids.some(function(u){return groupOf(u)===g})});
+    var ids=membersFor(ym),gs=groupIds().filter(function(g){return ids.some(function(u){return groupOf(u)===g})});
     if(!gs.length){box.appendChild(el('p','empty','還沒有組別。'));return}
     if(gs.indexOf(pyAwayG)<0)pyAwayG=gs[0];
     var days=awayDoc(ym);
@@ -2613,13 +2619,13 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     dates.forEach(function(d){var h=Number(od[d])||0;hrs+=h;opay+=pyOtPay(hourly,h)});
     opay=Math.round(opay);hrs=Math.round(hrs*100)/100;
     var sk=slLeave(ym,u,'病假'),pe=slLeave(ym,u,'事假'),ls=slLateStat(ym,u);
-    var A=[['底薪',pyNum(pay.base)],['基本技術加給',pyNum(pay.skill1)],['進階技術加給',pyNum(pay.skill2)],['指導加給',pyNum(pay.lead)],['加班費',opay],['未休特別休假工資',dc.lpay],['未補休折發工資',dc.cpay],['外地津貼',dc.allow]];
+    var rf=pyResignF(ym,u),A=[['底薪',Math.round(pyNum(pay.base)*rf)],['基本技術加給',Math.round(pyNum(pay.skill1)*rf)],['進階技術加給',Math.round(pyNum(pay.skill2)*rf)],['指導加給',Math.round(pyNum(pay.lead)*rf)],['加班費',opay],['未休特別休假工資',dc.lpay],['未補休折發工資',dc.cpay],['外地津貼',dc.allow]];
     if(dc.addV)A.push([dc.addN,dc.addV]);
     var lab=dc.labM===''?pyNum(pay.lab):dc.labM,hea=dc.heaM===''?pyNum(pay.hea):dc.heaM;
     var B=[['勞保費',lab],['健保費',hea],['事假扣款',Math.round(day*pe.days)],['病假扣款',Math.round(day*0.5*sk.days)],['遲到早退',ls.ded]];
     if(dc.subV)B.push([dc.subN,dc.subV]);else B.push(['其他應扣',0]);
     var ta=0,tb=0;A.forEach(function(x){ta+=x[1]});B.forEach(function(x){tb+=x[1]});
-    return {A:A,B:B,ta:ta,tb:tb,net:ta-tb,base:base,hourly:hourly,hrs:hrs,opay:opay,dates:dates,od:od,leave:pyLeaveInfo(ym,u),dc:dc,dep:slDoc(ym,u).dep,noPay:base<=0};
+    return {rf:rf,A:A,B:B,ta:ta,tb:tb,net:ta-tb,base:base,hourly:hourly,hrs:hrs,opay:opay,dates:dates,od:od,leave:pyLeaveInfo(ym,u),dc:dc,dep:slDoc(ym,u).dep,noPay:base<=0};
   }
   var PYCSS=[
     '.pyp{width:390px;padding:14px;background:#eef1ef;color:#1d1a14;font-family:"Noto Sans TC","Noto Sans CJK TC",sans-serif;box-sizing:border-box;line-height:1.4}',
@@ -2656,7 +2662,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     +'<div class="c"><h3>該月請假明細</h3><div class="lv">'+lv+'</div></div>'
     +'<div class="sig"><span>製表覆核：晴硯營造工務部</span><span>列印 '+T.replace(/-/g,'/')+'</span></div></div>';
   }
-  function pyFname(ym,u){return (sortedMembers().indexOf(u)+1)+'_'+nameOf(u)+' '+(Number(ym.slice(0,4))-1911)+'年'+Number(ym.slice(5,7))+'月薪資明細'}
+  function pyFname(ym,u){return (allMembers().indexOf(u)+1)+'_'+nameOf(u)+' '+(Number(ym.slice(0,4))-1911)+'年'+Number(ym.slice(5,7))+'月薪資明細'}
   function pyPng(ym,u){
     return slNeed('html2canvas','https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js').then(function(){
       var host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:390px;background:#eef1ef';
@@ -2712,7 +2718,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   var pyLast='',pyPick={};
   function pyForm(){
     var box=$('py-who');if(!box)return;
-    var ids=sortedMembers(),key=ids.join('|')+'|'+ids.map(function(u){return nameOf(u)+groupOf(u)}).join('|');
+    var ids=membersFor(py.ym),key=ids.join('|')+'|'+ids.map(function(u){return nameOf(u)+groupOf(u)}).join('|');
     if(box.getAttribute('data-k')===key)return;
     box.setAttribute('data-k',key);box.textContent='';
     var chips=el('div','sl-chips');
@@ -2728,7 +2734,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   function pyForm2(){document.querySelectorAll('#py-grid input').forEach(function(c){c.checked=!!pyPick[c.getAttribute('data-u')]});pyLeaveMark()}
   function pyLeaveOn(u,d){return Object.keys(S.leaves).some(function(id){var l=S.leaves[id];return l.uid===u&&statusOf(id)==='approved'&&l.start<=d&&(l.end||l.start)>=d})}
   function pyOtApplicants(d){var r={};Object.keys(S.ot).forEach(function(id){var o=S.ot[id];if(o.date!==d||statusOf(id)!=='approved')return;crewOf(o).forEach(function(u){r[u]=1})});return r}
-  function pyOtHours(ym,d){var r={};sortedMembers().forEach(function(u){var h=pyOtDays(ym,u)[d];if(h>0)r[u]=h});return r}
+  function pyOtHours(ym,d){var r={};membersFor(ym).forEach(function(u){var h=pyOtDays(ym,u)[d];if(h>0)r[u]=h});return r}
   function pyLeaveMark(){
     var dt=$('py-date')&&$('py-date').value;
     document.querySelectorAll('#py-grid label').forEach(function(l){
@@ -2755,7 +2761,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       else if(st==='dn')b.appendChild(el('small',null,hu.length+'人'+(extra.length?'!':'')));
       b.onclick=function(){
         pyOtSel=d;$('py-date').value=d;pyPick={};
-        var ids=sortedMembers(),pre=miss.length?miss:hu;
+        var ids=membersFor(ym),pre=miss.length?miss:hu;
         pre.forEach(function(u){if(ids.indexOf(u)>=0)pyPick[u]=true});
         var vs=pre.map(function(u){return hr[u]}).filter(function(x){return x>0}),same=vs.length&&vs.every(function(x){return x===vs[0]});
         $('py-hrs').value=(!miss.length&&same)?vs[0]:'';
@@ -2769,7 +2775,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   function renderPay(force){
     if(!isAdmin||!$('m-py'))return;
     var sg=pySig();if(!force&&sg===pyLast)return;pyLast=sg;
-    var ym=py.ym,ids=sortedMembers();
+    var ym=py.ym,ids=membersFor(ym);
     $('py-title').textContent=slRoc(ym);pyForm();renderAway(ym);renderOtCal(ym);renderPub('py');
     var d=$('py-date');d.min=ym+'-01';d.max=pyMonthEnd(ym);if(!d.value||d.value.slice(0,7)!==ym)d.value=ym+'-01';pyLeaveMark();
     var lst=$('py-list');lst.textContent='';
@@ -2807,7 +2813,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   $('py-next').onclick=function(){py.ym=shiftYm(py.ym,1);renderPay(true)};
   $('py-form').onsubmit=function(ev){
     ev.preventDefault();
-    var ids=sortedMembers().filter(function(u){return pyPick[u]}),dt=$('py-date').value,h=Number($('py-hrs').value);
+    var ids=membersFor(py.ym).filter(function(u){return pyPick[u]}),dt=$('py-date').value,h=Number($('py-hrs').value);
     if(!ids.length){toast('請先勾選要登記的人');return}
     if(!dt||!(h>0)){toast('請填寫日期與時數（大於 0）');return}
     var bl=ids.filter(function(u){return pyLeaveOn(u,dt)});
@@ -2816,7 +2822,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     pyOtSet(py.ym,ids,dt,h).then(function(){toast('已登記 '+ids.length+' 人：'+pyMd(dt)+' '+h+' 小時');$('py-hrs').value='';renderPay(true)}).catch(fail).then(function(){b.disabled=false});
   };
   $('py-zip').onclick=function(){
-    var b=$('py-zip'),ym=py.ym,ids=sortedMembers();b.disabled=true;b.textContent='產生中…';
+    var b=$('py-zip'),ym=py.ym,ids=membersFor(ym);b.disabled=true;b.textContent='產生中…';
     slNeed('JSZip','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(function(){
       var zip=new window.JSZip(),chain=Promise.resolve();
       ids.forEach(function(u,i){chain=chain.then(function(){b.textContent='產生中 '+(i+1)+'/'+ids.length;return pyPng(ym,u)}).then(function(bl){zip.file(pyFname(ym,u)+'.png',bl)})});
@@ -2825,7 +2831,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   };
   $('py-csv').onclick=function(){
     var ym=py.ym,rows=[['姓名','月份','底薪','基本技術加給','進階技術加給','指導加給','加班時數','加班費','未休特休工資','未補休折發','外地津貼','其他應發','應發合計','勞保費','健保費','事假扣款','病假扣款','遲到早退','其他應扣','應扣合計','實領合計']];
-    sortedMembers().forEach(function(u){var c=pyCalc(ym,u),a={};c.A.forEach(function(x){a[x[0]]=x[1]});var b={};c.B.forEach(function(x){b[x[0]]=x[1]});
+    membersFor(py.ym).forEach(function(u){var c=pyCalc(ym,u),a={};c.A.forEach(function(x){a[x[0]]=x[1]});var b={};c.B.forEach(function(x){b[x[0]]=x[1]});
       var oa=c.dc.addV||0,ob=c.dc.subV||0;
       rows.push([nameOf(u),ym,a['底薪'],a['基本技術加給'],a['進階技術加給'],a['指導加給'],c.hrs,c.opay,a['未休特別休假工資'],a['未補休折發工資'],a['外地津貼'],oa,c.ta,b['勞保費'],b['健保費'],b['事假扣款'],b['病假扣款'],b['遲到早退'],ob,c.tb,c.net])});
     var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n');
@@ -2882,7 +2888,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   var pubArm={};
   function renderPub(kind){
     var box=$('pub-'+kind);if(!box)return;
-    var ym=kind==='py'?py.ym:sl.ym,ids=sortedMembers(),label=kind==='py'?'薪資暨加班明細':'伙食敬業獎金明細';
+    var ym=kind==='py'?py.ym:sl.ym,ids=membersFor(ym),label=kind==='py'?'薪資暨加班明細':'伙食敬業獎金明細';
     var mm=kind==='sl'?slMeals(ym):null,cnt=0,stale=0,at='',tgt=0;
     ids.forEach(function(u){
       if(kind==='py'&&pyCalc(ym,u).noPay)return;tgt++;
