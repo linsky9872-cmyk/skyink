@@ -830,9 +830,10 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       });
       ls.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
       var own=d.days*8,adj=Number((adjMap||{})[akey(d.s)])||0,total=own+adj+carry,fromCarry=Math.min(used,carry);
+      var cashIn=Number((((u&&S.hr[u])||{}).cash||{})[akey(d.s)])||0,cashEff=Math.max(0,Math.min(cashIn,own+adj-(used-fromCarry)));
       var p={start:d.s,end:end,days:d.days,label:d.label,carryIn:carry,adj:adj,own:own,total:total,used:used,pend:pend,
-        remain:total-used,leaves:ls,cur:d.s<=T&&T<=end,future:d.s>T};
-      p.carryOut=Math.max(0,own+adj-(used-fromCarry));
+        remain:total-used,leaves:ls,cur:d.s<=T&&T<=end,future:d.s>T,fromCarry:fromCarry,oldLeft:carry-fromCarry,cash:cashEff};
+      p.carryOut=Math.max(0,own+adj-(used-fromCarry)-cashEff);
       carry=p.carryOut;out.push(p);
     });
     return out;
@@ -858,6 +859,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       it.appendChild(el('div','sub','原始 '+p.days+' 天，'+fh(p.carryIn/8)+' 天遞延，共 '+fh(p.total/8)+' 天'+(p.adj?'（含手動調整 '+(p.adj>0?'+':'')+fh(p.adj)+' 小時）':'')));
       if(!p.future){
         it.appendChild(el('div','sub','已休 '+fh(p.used)+' 小時（'+fh(p.used/8)+' 天），剩餘 '+fh(p.remain)+' 小時（'+fh(p.remain/8)+' 天）'+(p.pend?'，待審 '+fh(p.pend)+' 小時':'')));
+        if(p.carryIn>0){var ol=el('div','sub','舊特休（上一期遞延）'+fh(p.carryIn/8)+' 天：已休 '+fh(p.fromCarry/8)+' 天，'+(p.oldLeft>0?(p.cur?('還剩 '+fh(p.oldLeft/8)+' 天，須在 '+fp(p.end)+' 前休完，逾期換發工資'):('有 '+fh(p.oldLeft/8)+' 天沒休完，已換發工資')):'都已休完'));if(p.oldLeft>0&&p.cur)ol.style.color='var(--amber)';it.appendChild(ol)}
+        if(p.cash>0)it.appendChild(el('div','sub','另有 '+fh(p.cash)+' 小時（'+fh(p.cash/8)+' 天）不遞延，直接換發工資'));
         var ds=p.leaves.map(function(l){return fp(l.date)+((l.hours!==8||l.pending)?'（'+fh(l.hours)+' 小時'+(l.pending?'・待審':'')+'）':'')});
         it.appendChild(el('div','sub','特休日期：'+(ds.length?ds.join('、'):'還沒有')));
         if(p.carryOut>0)it.appendChild(el('div','sub',p.cur?('目前未休完的 '+fh(p.carryOut)+' 小時，會遞延到下一階段'):('未休的 '+fh(p.carryOut)+' 小時已遞延到下一階段')));
@@ -1912,6 +1915,7 @@ var pg0=S.pay[u]||{};
 var kg=el('div','pg');
 [['到職日',h.hireDate?fp(h.hireDate):'未設'],['特休剩餘',cur?(fh(cur.remain/8)+' 天'):(bl?'尚無':'—')],['月薪',hasPay?Math.round(salaryOf(u)).toLocaleString():'未設'],['時薪',hasPay?String(Math.round(hourlyOf(u))):'—']].forEach(function(x){var k=el('div','pk');k.appendChild(el('small',null,x[0]));k.appendChild(el('b',null,x[1]));kg.appendChild(k)});
 card.appendChild(kg);
+if(cur&&cur.oldLeft>0){var ow=el('div','chips');ow.appendChild(el('span','chip pending','舊特休剩 '+fh(cur.oldLeft/8)+' 天，須在 '+fp(cur.end)+' 前休完，逾期換薪'));card.appendChild(ow)}
 [['投保薪資','ins'],['勞保費','lab'],['健保費','hea']].forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x[0]));r.appendChild(el('b',null,Number(pg0[x[1]])?Number(pg0[x[1]]).toLocaleString():'未填'));card.appendChild(r)});
 if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el('span','chip pending','PIN 未設'));if(!h.hireDate)wn.appendChild(el('span','chip pending','到職日未設'));if(!hasPay)wn.appendChild(el('span','chip pending','薪資未設'));card.appendChild(wn)}
         var r2=el('div','row2');
@@ -1919,14 +1923,16 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
         var l2=el('label',null,'組別'),gs=el('select');groupIds().forEach(function(g){var o=el('option',null,GL[g]);o.value=g;if(groupOf(u)===g)o.selected=true;gs.appendChild(o)});l2.appendChild(gs);
         r2.appendChild(l1);r2.appendChild(l2);secE.appendChild(r2);
         secE.appendChild(gradeBox(u));
-        var ps=bl?bl.periods:[],adjMap=Object.assign({},h.adj||{}),sel=0,ai=el('input');
+        var ps=bl?bl.periods:[],adjMap=Object.assign({},h.adj||{}),cashMap=Object.assign({},h.cash||{}),sel=0,ai=el('input'),ci=el('input');
         ps.forEach(function(p,i){if(p.cur)sel=i});
         if(ps.length){
           var l3=el('label',null,'手動調整特休（小時，可為負）— 選擇區間'),ps2=el('select');
           ps.forEach(function(p,i){var o=el('option',null,fp(p.start)+' ~ '+fp(p.end)+(p.cur?'（當期）':p.future?'（未開始）':''));o.value=String(i);ps2.appendChild(o)});
           ps2.value=String(sel);ai.type='number';ai.step='0.5';ai.value=Number(adjMap[akey(ps[sel].start)])||0;
-          ps2.onchange=function(){adjMap[akey(ps[sel].start)]=Number(ai.value)||0;sel=Number(ps2.value);ai.value=Number(adjMap[akey(ps[sel].start)])||0};
+          ci.type='number';ci.min='0';ci.step='0.5';ci.value=Number(cashMap[akey(ps[sel].start)])||0;
+          ps2.onchange=function(){adjMap[akey(ps[sel].start)]=Number(ai.value)||0;cashMap[akey(ps[sel].start)]=Math.max(0,Number(ci.value)||0);sel=Number(ps2.value);ai.value=Number(adjMap[akey(ps[sel].start)])||0;ci.value=Number(cashMap[akey(ps[sel].start)])||0};
           l3.appendChild(ps2);l3.appendChild(ai);secL.appendChild(l3);
+          var lc=el('label',null,'這個區間結束時，不遞延、直接換薪的特休（小時）');lc.appendChild(ci);secL.appendChild(lc);secL.appendChild(el('p','hint','舊特休（上一期遞延來的）如果期末沒休完，系統會自動算成要換薪；這裡是額外指定「新特休裡這幾小時也不留到下一年，直接換薪」。填完請按下方「儲存」。'));
         }
         var dt=el('div');renderPeriods(dt,bl?bl.periods:null);secL.appendChild(dt);
         var pdt=el('div');
@@ -1968,8 +1974,8 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
         var sv=el('button','btn small','儲存');sv.type='button';
         sv.onclick=function(){
           sv.disabled=true;
-          if(ps.length)adjMap[akey(ps[sel].start)]=Number(ai.value)||0;
-          db.doc('hr/'+u).set({hireDate:hi.value||null,adj:adjMap})
+          if(ps.length){adjMap[akey(ps[sel].start)]=Number(ai.value)||0;cashMap[akey(ps[sel].start)]=Math.max(0,Number(ci.value)||0)}
+          db.doc('hr/'+u).set({hireDate:hi.value||null,adj:adjMap,cash:cashMap})
             .then(function(){return db.doc('members/'+u).update({group:gs.value})})
             .then(function(){toast('已儲存')}).catch(fail).then(function(){sv.disabled=false});
         };
@@ -2508,9 +2514,10 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   function pyNum(v){return Number(v)||0}
   function pyDoc(ym,u){
     var d=S.slips[ym+'_'+u]||{};
-    return {allow:pyNum(d.allow),lpay:pyNum(d.lpay),cpay:pyNum(d.cpay),addN:d.addN||'其他應發',addV:pyNum(d.addV),subN:d.subN||'其他應扣',subV:pyNum(d.subV),
+    return {allow:pyNum(d.allow),lpay:(d.lpay===undefined||d.lpay===null||d.lpay==='')?pyCashAuto(ym,u):pyNum(d.lpay),cpay:pyNum(d.cpay),addN:d.addN||'其他應發',addV:pyNum(d.addV),subN:d.subN||'其他應扣',subV:pyNum(d.subV),
       labM:(d.labM===undefined||d.labM===null||d.labM==='')?'':pyNum(d.labM),heaM:(d.heaM===undefined||d.heaM===null||d.heaM==='')?'':pyNum(d.heaM)};
   }
+  function pyCashAuto(ym,u){var ps=periodsOf(u);if(!ps)return 0;var h=0;ps.forEach(function(p){if(!p.future&&p.end<T&&p.end.slice(0,7)===ym)h+=p.oldLeft+p.cash});return h>0?Math.round(h*Math.round(slSalary(u)/240)):0}
   function pyOtDays(ym,u){var d=S.otd[ym+'_'+u];return (d&&d.days)||{}}
   function pyOtPay(hourly,h){var a=Math.min(h,2),b=Math.max(0,h-2);return hourly*4/3*a+hourly*5/3*b}
   function pyMonthEnd(ym){return ym+'-'+pad(new Date(Date.UTC(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0)).getUTCDate())}
