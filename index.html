@@ -275,6 +275,7 @@ body.mgr nav.tabs [data-tab=leave],body.mgr nav.tabs [data-tab=overtime],body.mg
 .sl-pv{overflow:hidden;margin:0 auto;border:1px solid var(--line);background:#fff}.sl-pvin{width:794px;height:1123px;transform-origin:0 0}
 .sl-fm{display:grid;gap:10px;margin-top:12px}.sl-fm label{display:grid;gap:4px;font-size:13px;color:var(--muted)}.sl-fm .sl-ck{display:flex;align-items:center;gap:6px;color:var(--ink)}.sl-fm .sl-ck input{width:auto;min-height:0}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .py-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px}.py-grid .sl-ck{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px}.py-grid .sl-ck input{width:auto;min-height:0}.sl-chip{cursor:pointer;font:inherit;font-size:12px}
+.sg-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.sg-h{text-align:center;font-size:12px;color:var(--muted);font-weight:700}.sg-c{display:grid!important;gap:2px;font-size:11px;color:var(--muted);text-align:center}.sg-c input{width:100%;min-height:40px;padding:4px!important;text-align:center;font-size:15px}.sg-c.we{opacity:.8}
 </style>
 </head>
 <body>
@@ -511,7 +512,13 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 <div class="card" id="sl-list"></div>
 <p class="hint" id="sl-total"></p>
 <h2>遲到／早退登記</h2>
-<form class="card sl-form" id="sl-form" autocomplete="off">
+<div class="card sl-form" id="sg-card">
+<p class="hint" style="margin-top:0">選一位師傅，在有遲到的日期下面直接填分鐘，一次填完整個月再按「儲存」。沒遲到的留空，用 Tab 鍵可以跳到下一格。早退請把類型切到「早退」。</p>
+<div class="row2"><label>師傅<select id="sg-who"></select></label><label>類型<select id="sg-kind"><option>遲到</option><option>早退</option></select></label></div>
+<div class="sg-grid" id="sg-grid"></div>
+<div class="acts" style="align-items:center"><button class="btn" id="sg-save" type="button">儲存</button><span class="hint" id="sg-sum" style="margin:0"></span></div>
+</div>
+<form class="card sl-form" id="sl-form" autocomplete="off" hidden>
 <p class="hint" style="margin-top:0">每月初登記上個月的遲到或早退。分鐘 × 每分鐘薪水＝薪資扣款；次數用在敬業獎金（每次 −100）。每分鐘薪水＝（底薪＋技術加給＋小組領導）÷ 30 ÷ 8 ÷ 60。</p>
 <div class="row2"><label>師傅<select id="sl-who"></select></label><label>日期<input id="sl-date" type="date" required></label></div>
 <div class="row2"><label>類型<select id="sl-kind"><option>遲到</option><option>早退</option></select></label><label>分鐘<input id="sl-min" type="number" min="1" step="1" inputmode="numeric" placeholder="例：8"></label></div>
@@ -2441,7 +2448,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function renderSlip(force){
     if(!isAdmin||!$('m-slip'))return;
     var sg=slSig();if(!force&&sg===slLast)return;slLast=sg;
-    $('sl-title').textContent=slRoc(sl.ym);slFormFill();
+    $('sl-title').textContent=slRoc(sl.ym);slFormFill();sgRender();
     var ed=sl.edit&&S.lates[sl.edit]?sl.edit:null;if(sl.edit&&!ed)sl.edit=null;
     $('sl-add').textContent=ed?'儲存修改':'加入登記';$('sl-cancel').hidden=!ed;
     var ym=sl.ym,ids=sortedMembers(),box=$('sl-late');box.textContent='';
@@ -2455,7 +2462,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       st.list.forEach(function(x){
         var r=el('div','sl-ent');r.appendChild(el('span',null,slMd(x.date)+'　'+x.kind+' '+x.min+' 分'+(x.note?'　'+x.note:'')));
         var a=el('span','sl-act'),e1=el('button','sl-lnk','修改'),e2=el('button','sl-lnk bad','刪除');e1.type='button';e2.type='button';
-        e1.onclick=function(){sl.edit=x.id;$('sl-who').value=x.uid;$('sl-date').value=x.date;$('sl-kind').value=x.kind;$('sl-min').value=x.min;$('sl-note').value=x.note;renderSlip(true);$('sl-form').scrollIntoView({block:'center'})};
+        e1.onclick=function(){$('sg-who').value=x.uid;$('sg-kind').value=x.kind;sgRender();$('sg-card').scrollIntoView({block:'center'})};
         e2.onclick=function(){e2.disabled=true;db.collection('lates').doc(x.id).delete().then(function(){toast('已刪除');if(sl.edit===x.id)slReset()}).catch(function(er){e2.disabled=false;fail(er)})};
         a.appendChild(e1);a.appendChild(e2);r.appendChild(a);card.appendChild(r);
       });
@@ -2709,6 +2716,50 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     slSaveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'薪資彙整_'+ym+'.csv');
   };
   window.addEventListener('resize',function(){if(py.open)pyOpen(py.open)});
+  /* ----- 遲到／早退：整月表格輸入 ----- */
+  var sgSig='';
+  function sgExisting(ym,u,kind){var ex={};slLates(ym,u).forEach(function(x){if(x.kind===kind)ex[x.date]=x});return ex}
+  function sgRender(){
+    var s=$('sg-who');if(!s)return;
+    var ids=sortedMembers(),key=ids.join('|')+'|'+ids.map(nameOf).join('|');
+    if(s.getAttribute('data-k')!==key){var cur=s.value;s.setAttribute('data-k',key);s.textContent='';ids.forEach(function(u){var o=el('option',null,nameOf(u));o.value=u;s.appendChild(o)});if(cur&&ids.indexOf(cur)>=0)s.value=cur}
+    if(!s.value&&ids.length)s.value=ids[0];
+    var ym=sl.ym,u=s.value,kind=$('sg-kind').value,ex=sgExisting(ym,u,kind);
+    var sig=JSON.stringify([ym,u,kind,Object.keys(ex).map(function(d){return [d,ex[d].min,ex[d].id]})]);
+    if(sig===sgSig)return;sgSig=sig;
+    var g=$('sg-grid');g.textContent='';
+    ['一','二','三','四','五'].forEach(function(w){g.appendChild(el('div','sg-h',w))});
+    var last=Number(pyMonthEnd(ym).slice(8)),extra=[],first=true;
+    function cell(d){
+      var c=el('label','sg-c'),dn=Number(d.slice(8));c.appendChild(el('span',null,String(dn)));
+      var i=el('input');i.type='number';i.min='0';i.step='1';i.inputMode='numeric';i.setAttribute('data-d',d);i.value=ex[d]?ex[d].min:'';i.oninput=sgSum;c.appendChild(i);return c;
+    }
+    for(var n=1;n<=last;n++){
+      var d=ym+'-'+pad(n),wd=parse(d).getUTCDay();
+      if(wd===0||wd===6){if(ex[d])extra.push(d);continue}
+      if(first){first=false;for(var k=1;k<wd;k++)g.appendChild(el('div'))}
+      g.appendChild(cell(d));
+    }
+    extra.forEach(function(d){var c=cell(d);c.classList.add('we');c.firstChild.textContent=Number(d.slice(8))+'（假日）';g.appendChild(c)});
+    sgSum();
+  }
+  function sgSum(){
+    var n=0,m=0;document.querySelectorAll('#sg-grid input').forEach(function(i){var v=Number(i.value)||0;if(v>0){n++;m+=v}});
+    var u=$('sg-who').value,r=slRate(u);
+    $('sg-sum').textContent=n?('共 '+n+' 天、'+m+' 分鐘'+(r>0?'，約扣 '+slN(Math.round(m*r))+' 元':'')):'還沒有填寫';
+  }
+  $('sg-who').onchange=sgRender;$('sg-kind').onchange=sgRender;
+  $('sg-save').onclick=function(){
+    var ym=sl.ym,u=$('sg-who').value,kind=$('sg-kind').value,ex=sgExisting(ym,u,kind),ops=[];
+    document.querySelectorAll('#sg-grid input').forEach(function(i){
+      var d=i.getAttribute('data-d'),v=i.value===''?0:Math.max(0,Math.round(Number(i.value)||0)),old=ex[d];
+      if(old){if(v===0)ops.push(function(){return db.collection('lates').doc(old.id).delete()});else if(v!==old.min)ops.push(function(){return db.collection('lates').doc(old.id).update({min:v})})}
+      else if(v>0)ops.push(function(){return db.collection('lates').add({uid:u,date:d,kind:kind,min:v,note:''})});
+    });
+    if(!ops.length){toast('沒有變動');return}
+    var b=$('sg-save');b.disabled=true;b.textContent='儲存中…';
+    Promise.all(ops.map(function(f){return f()})).then(function(){toast('已儲存 '+nameOf(u)+'：'+ops.length+' 筆變動');sgSig='';sgRender();renderSlip(true)}).catch(function(e){fail(e);sgSig='';sgRender();renderSlip(true)}).then(function(){b.disabled=false;b.textContent='儲存'});
+  };
   function repairList(){
     return Object.keys(S.reports).map(function(id){return Object.assign({id:id},S.reports[id])})
       .filter(function(r){return r.repair&&r.repair.work&&(st.all||String(r.date).slice(0,7)===st.ym)})
