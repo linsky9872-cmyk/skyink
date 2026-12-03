@@ -1868,7 +1868,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
           showThumbs(it,r.photos);
           if(r.endTime){it.appendChild(el('div','sub',otEndTxt(r)));showThumbs(it,r.endPhotos);
             if(kk==='site'&&!(r.photos&&r.photos.length)&&assets){var w=el('div','sub','資料不全：沒有申請時的現場照片');w.style.color='var(--amber)';it.appendChild(w)}}
-          else{ready=false;it.appendChild(el('div','sub','尚未回報離場，等收工後再審核。'))}
+          else{it.appendChild(el('div','sub','還沒有回報離場時間（不影響審核，之後可再補）。'))}
         }
         var a=el('div','acts');
         var hl=el('label',null,p.kind==='ot'?'核定時數（每人）':'核定時數');hl.style.width='130px';
