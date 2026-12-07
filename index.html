@@ -1241,7 +1241,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     });
     b.appendChild(el('hr','sep'));
     var tipOk=true;try{var tv=Number(localStorage.getItem('skyink_rptip')||0);if(tv&&Date.now()-tv<7*86400000)tipOk=false}catch(e){}
-    if(tipOk&&(isAdmin||uid)){
+    if(tipOk&&!isAdmin&&uid){
       var tp=el('div','rp-tip'),tic=el('div','ic','!'),tbd=el('div'),txx=el('button','xx','×');txx.type='button';txx.setAttribute('aria-label','先關掉，一週後再提醒');
       tbd.appendChild(el('div','tt','叮！偵測到宿主漏填修繕'));tbd.appendChild(el('div','ss','好消息：離場後也能補登了，補一次，終身受用，點開橫條就有按鈕，下次離場記得先填就不用補了。'));
       txx.onclick=function(){try{localStorage.setItem('skyink_rptip',String(Date.now()))}catch(e){}tp.remove()};
