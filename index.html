@@ -113,6 +113,17 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .stat.off{background:var(--accent-tint);color:var(--accent)}
 .sep{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
 .entry-t{font-family:var(--font-num);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gt{margin:6px 0 4px}.gt-ax{position:relative;height:18px;margin-left:124px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.gt-ax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.gt-ax .gt-nl{top:0;color:var(--bad);font-weight:600;background:var(--surface);padding:0 2px}
+.gt-row{display:flex;align-items:center;min-height:50px;border-top:1px solid var(--line);cursor:pointer}
+.gt-lb{width:124px;flex:none;font-size:12px;line-height:1.3;padding:4px 6px 4px 0;overflow:hidden}.gt-lb b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:600;font-size:13px;line-height:1.25;overflow:hidden}.gt-lb i{font-style:normal;color:var(--muted)}
+.gt-tr{position:relative;flex:1;height:50px;background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-repeat:repeat-x}
+.gt-lunch{position:absolute;top:0;bottom:0;background:var(--bg);opacity:.85}
+.gt-bar{position:absolute;top:15px;height:20px;border-radius:5px;background:var(--accent-tint);border:1px solid var(--accent);box-sizing:border-box}
+.gt-bar.on{background:var(--ok-tint);border-color:var(--ok);color:var(--ok);border-right-width:3px;font-size:11px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px}
+.gt-out{position:absolute;top:17px;font-size:11px;color:var(--muted);white-space:nowrap}
+.gt-mk{position:absolute;top:11px;height:28px;border-left:2px solid var(--amber)}
+.gt-now{position:absolute;top:0;bottom:0;border-left:1.5px dashed var(--bad)}
 .x{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer;border-radius:6px}
 .staff{display:grid;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 /* 師傅排序 */
@@ -1178,7 +1189,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     b.appendChild(el('hr','sep'));
     b.appendChild(el('div','hint','今日打卡紀錄'));
     if(!reps.length)b.appendChild(el('p','empty','今天還沒有人打卡。'));
-    reps.forEach(function(r){
+    function buildItem(r){
       var it=el('div','item'),top=el('div','top');
       var l=el('div');l.appendChild(el('div','main',r.site));l.appendChild(el('div','sub',crewNames(r)));
       if(r.startTime)l.appendChild(el('div','sub','抵達 '+r.startTime+(onsite(r)?'・'+onsite(r):'')));
@@ -1195,8 +1206,47 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       addWho(it,r);
       addFlags(it,r);addRepair(it,r);
       showThumbs(it,r.photos);
-      b.appendChild(it);
-    });
+      return it;
+    }
+    var oldR=reps.filter(function(r){return r.date!==T}),tdR=reps.filter(function(r){return r.date===T});
+    oldR.forEach(function(r){b.appendChild(buildItem(r))});
+    if(tdR.length){
+      var gOpen=window.__gOpen||(window.__gOpen={}),nowM=toMin(twHM(new Date().toISOString())),lo=480,hi=1080;
+      var gr=tdR.map(function(r){
+        var st=r.startTime?toMin(r.startTime):(r.inAt?toMin(twHM(r.inAt)):nowM),en;
+        if(r.endTime){en=toMin(r.endTime);if(en<st)en+=1440}else en=Math.max(nowM,st);
+        return {r:r,st:st,en:en};
+      }).sort(function(a,c){return a.st-c.st});
+      gr.forEach(function(x){lo=Math.min(lo,Math.floor(x.st/60)*60);hi=Math.max(hi,Math.ceil(x.en/60)*60)});
+      hi=Math.min(hi,1440);if(hi<=lo)hi=lo+60;
+      var total=hi-lo,hrs=total/60,step=hrs>12?2:1,pct=function(m){return Math.max(0,Math.min(100,(m-lo)/total*100))};
+      var gt=el('div','gt'),ax=el('div','gt-ax');
+      for(var h=lo/60;h<=hi/60;h+=step){if(Math.abs(h*60-nowM)<40)continue;var sp=el('span',null,('0'+(h%24)).slice(-2));sp.style.left=pct(h*60)+'%';ax.appendChild(sp)}
+      if(nowM>=lo&&nowM<=hi){var nl=el('span','gt-nl','現在 '+twHM(new Date().toISOString()));nl.style.left=pct(nowM)+'%';ax.appendChild(nl)}
+      gt.appendChild(ax);
+      gr.forEach(function(x){
+        var r=x.r,row=el('div','gt-row'),lb=el('div','gt-lb'),nm=crewOf(r).map(nameOf),fl=punchFlags(r);
+        var bt=el('b',null,(fl.length?'⚠ ':'')+r.site);if(fl.length)bt.style.color='var(--amber)';
+        lb.appendChild(bt);lb.appendChild(el('i',null,nm.length>2?nm[0]+'等 '+nm.length+' 人':nm.join('、')));
+        var tr=el('div','gt-tr');tr.style.backgroundSize='calc(100% / '+hrs+') 100%';
+        if(lo<=720&&hi>=780){var lu=el('div','gt-lunch');lu.style.left=pct(720)+'%';lu.style.width=(60/total*100)+'%';tr.appendChild(lu)}
+        var bar=el('div','gt-bar'+(r.endTime?'':' on'));bar.style.left=pct(x.st)+'%';bar.style.width=Math.max((pct(x.en)-pct(x.st)),1.5)+'%';
+        if(!r.endTime)bar.textContent='在場中';
+        tr.appendChild(bar);
+        if(r.endTime){
+          var ol=el('span','gt-out',(r.startTime||'')+'–'+r.endTime+'　'+fh((x.en-x.st)/60)+' 時');
+          if(pct(x.en)<58)ol.style.left=(pct(x.en)+1)+'%';else{ol.style.right=(101-pct(x.st))+'%'}
+          tr.appendChild(ol);
+        }
+        if(r.inAt&&fl.some(function(t){return t.indexOf('到場時間為手動')===0})){var am=toMin(twHM(r.inAt));if(am>=lo&&am<=hi){var mk=el('div','gt-mk');mk.style.left=pct(am)+'%';tr.appendChild(mk)}}
+        if(nowM>=lo&&nowM<=hi){var nw=el('div','gt-now');nw.style.left=pct(nowM)+'%';tr.appendChild(nw)}
+        row.appendChild(lb);row.appendChild(tr);gt.appendChild(row);
+        var dt=buildItem(r);dt.style.display=gOpen[r.id]?'':'none';gt.appendChild(dt);
+        row.onclick=function(){gOpen[r.id]=!gOpen[r.id];dt.style.display=gOpen[r.id]?'':'none'};
+      });
+      b.appendChild(gt);
+      b.appendChild(el('div','hint','灰底＝午休 12–13；黃線＝手動填寫的到場，位置是實際打卡時間；點一條橫條看詳細資料。'));
+    }
   }
   function renderBalance(){
     var c=$('balance');c.textContent='';
