@@ -2085,7 +2085,8 @@ var kg=el('div','pg');
 [['特休剩餘',cur?(fh(cur.remain/8)+' 天'):(bl?'尚無':'—')],['月薪',hasPay?Math.round(salaryOf(u)).toLocaleString():'未設'],['時薪',hasPay?String(Math.round(hourlyOf(u))):'—'],['薪水(每分)',hasPay?String(Math.round(salaryOf(u)/30/8/60*100)/100):'—']].forEach(function(x){var k=el('div','pk');k.appendChild(el('small',null,x[0]));k.appendChild(el('b',null,x[1]));kg.appendChild(k)});
 card.appendChild(kg);
 if(cur&&cur.oldLeft>0){var ow=el('div','chips');ow.appendChild(el('span','chip pending','舊特休剩 '+fh(cur.oldLeft/8)+' 天，須在 '+fp(cur.end)+' 前休完，逾期換薪'));card.appendChild(ow)}
-[['投保薪資','ins'],['勞保費','lab'],['健保費','hea']].forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x[0]));r.appendChild(el('b',null,Number(insAt(u,T.slice(0,7))[x[1]])?Number(insAt(u,T.slice(0,7))[x[1]]).toLocaleString():'未填'));card.appendChild(r)});
+var tHist=el('div');
+[['投保薪資','ins'],['勞保費','lab'],['健保費','hea']].forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x[0]));r.appendChild(el('b',null,Number(insAt(u,T.slice(0,7))[x[1]])?Number(insAt(u,T.slice(0,7))[x[1]]).toLocaleString():'未填'));card.appendChild(r)});card.appendChild(tHist);
 if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el('span','chip pending','PIN 未設'));if(!h.hireDate)wn.appendChild(el('span','chip pending','到職日未設'));if(!hasPay)wn.appendChild(el('span','chip pending','薪資未設'));card.appendChild(wn)}
         var r2=el('div','row2');
         var l1=el('label',null,'到職日'),hi=el('input');hi.type='date';hi.value=h.hireDate||'';l1.appendChild(hi);
@@ -2118,7 +2119,8 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
         var hbox=el('div');pdt.appendChild(hbox);
         var nf=function(v){return Math.round(Number(v)||0).toLocaleString()};
         function saveHist(msg){return db.doc('pay/'+u).set(Object.assign({},S.pay[u]||{},{insHist:hist.slice()})).then(function(){toast(msg)}).catch(fail)}
-        function drawHist(){
+        function drawTop(){tHist.innerHTML='';hist.forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x.from.replace('-','/')+' 起 調整'));var b=el('b',null,'投保 '+nf(x.ins)+'・勞保 '+nf(x.lab)+'・健保 '+nf(x.hea));b.style.fontSize='13px';r.appendChild(b);tHist.appendChild(r)})}
+        function drawHist(){drawTop();
           hbox.innerHTML='';
           if(!hist.length){hbox.appendChild(el('p','hint','目前沒有調整紀錄，所有月份都用上面那組。'));return}
           var r0=el('div','sub','～ '+shiftYm(hist[0].from,-1).replace('-','/')+'　用上面那組');r0.style.cssText='padding:6px 0;font-size:13px;color:var(--muted)';hbox.appendChild(r0);
@@ -2139,21 +2141,22 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
         var ll=el('label',null,'勞保費（月）');ll.appendChild(al);var lh=el('label',null,'健保費（月）');lh.appendChild(ah);
         var ra=el('div','row2');ra.appendChild(lm);ra.appendChild(li);pdt.appendChild(ra);
         var rb=el('div','row2');rb.appendChild(ll);rb.appendChild(lh);pdt.appendChild(rb);
-        var addb=el('button','btn ghost small','加入調整');addb.type='button';
-        addb.onclick=function(){
-          var f=am.value;if(!/^\d{4}-\d{2}$/.test(f)){toast('請選擇生效月份');return}
-          if(ai2.value===''||al.value===''||ah.value===''){toast('投保薪資、勞保費、健保費都要填');return}
+        var addb=el('button','btn','加入調整');addb.type='button';
+        function takePending(){
+          var f=am.value;if(!f&&ai2.value===''&&al.value===''&&ah.value==='')return null;
+          if(!/^\d{4}-\d{2}$/.test(f)){toast('請選擇生效月份，或把「新增調整」欄位清空');return false}
+          if(ai2.value===''||al.value===''||ah.value===''){toast('投保薪資、勞保費、健保費都要填');return false}
           hist=hist.filter(function(x){return x.from!==f});hist.push({from:f,ins:Number(ai2.value)||0,lab:Number(al.value)||0,hea:Number(ah.value)||0});hist.sort(function(a,b){return a.from<b.from?-1:1});
-          addb.disabled=true;
-          saveHist('已加入 '+f.replace('-','/')+' 起的勞健保').then(function(){am.value='';ai2.value='';al.value='';ah.value='';drawHist()}).then(function(){addb.disabled=false});
-        };
+          am.value='';ai2.value='';al.value='';ah.value='';drawHist();return true;
+        }
+        addb.onclick=function(){var r=takePending();if(r!==true)return;addb.disabled=true;saveHist('已加入勞健保調整').then(function(){addb.disabled=false})};
         pdt.appendChild(addb);
 
         var hl=el('p','hint');pdt.appendChild(hl);
         function showHr(){var t=0;PAY_KEYS.forEach(function(k){if(k[0]!=='meal'&&k[0]!=='bonus')t+=Number(pin_[k[0]].value)||0});hl.textContent='月薪（底薪＋技術加給＋領導，不含伙食與敬業獎金）'+Math.round(t).toLocaleString()+' 元　→　時薪 '+(t>0?(Math.round(t/30/8*100)/100).toLocaleString():'0')+' 元（合計 ÷ 30 ÷ 8）'}
         PAY_KEYS.forEach(function(k){pin_[k[0]].oninput=showHr});showHr();
         var pvb=el('button','btn ghost small','儲存薪資');pvb.type='button';
-        pvb.onclick=function(){var d={};PAY_KEYS.forEach(function(k){d[k[0]]=Number(pin_[k[0]].value)||0});['ins','lab','hea'].forEach(function(k){d[k]=Number(ins_[k].value)||0});d.insHist=hist.slice();pvb.disabled=true;db.doc('pay/'+u).set(d).then(function(){toast('已儲存 '+nameOf(u)+' 的薪資')}).catch(fail).then(function(){pvb.disabled=false})};
+        pvb.onclick=function(){if(takePending()===false)return;var d={};PAY_KEYS.forEach(function(k){d[k[0]]=Number(pin_[k[0]].value)||0});['ins','lab','hea'].forEach(function(k){d[k]=Number(ins_[k].value)||0});d.insHist=hist.slice();pvb.disabled=true;db.doc('pay/'+u).set(d).then(function(){toast('已儲存 '+nameOf(u)+' 的薪資')}).catch(fail).then(function(){pvb.disabled=false})};
         pdt.appendChild(pvb);secP.appendChild(pdt);
                 if(hp&&meAdm&&meAdm.main){
           var vr=el('div');vr.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0';
