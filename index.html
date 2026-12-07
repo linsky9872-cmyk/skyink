@@ -995,6 +995,60 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     parent.appendChild(t);
   }
   $('lb').onclick=function(){$('lb').hidden=true};
+  /* ---------- 短影片（15 秒內、25 MB 內）：補登修繕時可附上 ---------- */
+  var VID_SEC=15,VID_MB=25;
+  function mkVideos(box){
+    var files=[];
+    var inp=el('input');inp.type='file';inp.accept='video/*';inp.hidden=true;
+    var add=el('button','btn ghost small','🎬 錄影／選影片（'+VID_SEC+' 秒內）');add.type='button';add.onclick=function(){inp.click()};
+    var prev=el('div');
+    function draw(){
+      prev.textContent='';
+      files.forEach(function(f,i){
+        var row=el('div','sub',f.name+'（'+(f.size/1048576).toFixed(1)+' MB）');row.style.cssText='display:flex;align-items:center;gap:6px;margin-top:4px';
+        var x=el('button','x','×');x.type='button';x.setAttribute('aria-label','移除這支影片');x.onclick=function(){files.splice(i,1);draw()};
+        row.appendChild(x);prev.appendChild(row);
+      });
+    }
+    inp.onchange=function(){
+      var f=inp.files[0];inp.value='';if(!f)return;
+      if(files.length>=2){toast('一次最多補 2 支影片');return}
+      if(f.size>VID_MB*1048576){toast('影片太大（'+(f.size/1048576).toFixed(0)+' MB），上限 '+VID_MB+' MB，請剪短或降低畫質後再選');return}
+      var v=document.createElement('video'),u=URL.createObjectURL(f),done=false;v.preload='metadata';v.muted=true;
+      function fin(ok,msg){if(done)return;done=true;URL.revokeObjectURL(u);if(ok){files.push(f);draw()}else toast(msg)}
+      v.onloadedmetadata=function(){if(isFinite(v.duration)&&v.duration>VID_SEC+0.5)fin(false,'影片 '+Math.round(v.duration)+' 秒，超過 '+VID_SEC+' 秒，請剪短後再選');else fin(true)};
+      v.onerror=function(){fin(true)};/* 瀏覽器讀不出長度（例如部分 iPhone 格式）時，只檢查大小 */
+      setTimeout(function(){fin(true)},4000);
+      v.src=u;
+    };
+    box.appendChild(add);box.appendChild(inp);box.appendChild(prev);
+    return {files:function(){return files.slice()},clear:function(){files=[];draw()}};
+  }
+  async function uploadVideo(f,onp){
+    var st=await rpc('videoStart',{size:f.size,mime:f.type||'video/mp4',name:f.name||'video.mp4'});
+    var ch=st.chunk||1572864,pos=0;
+    while(pos<f.size){
+      var end=Math.min(pos+ch,f.size),b64=await blobB64(f.slice(pos,end));
+      var r=await rpc('videoChunk',{sid:st.sid,start:pos,b64:b64});
+      pos=end;if(onp)onp(pos/f.size);
+      if(r&&r.done)return r.id;
+    }
+    throw new Error('影片上傳沒有完成，請重試。');
+  }
+  function showVideos(parent,vs){
+    if(!vs||!vs.length)return;
+    vs.forEach(function(id,i){
+      var box=el('div');box.style.marginTop='8px';
+      var b=el('button','btn ghost small','▶ 播放影片 '+(i+1));b.type='button';
+      var lk=el('a','sub','在雲端硬碟開啟');lk.href='https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view';lk.target='_blank';lk.rel='noopener';lk.style.marginLeft='10px';
+      b.onclick=function(){
+        var old=box.querySelector('iframe');if(old){old.remove();return}
+        var fr=document.createElement('iframe');fr.src='https://drive.google.com/file/d/'+encodeURIComponent(id)+'/preview';fr.allow='autoplay;fullscreen';fr.allowFullscreen=true;
+        fr.style.cssText='width:100%;aspect-ratio:16/9;border:0;margin-top:8px;border-radius:8px;background:#000';box.appendChild(fr);
+      };
+      box.appendChild(b);box.appendChild(lk);parent.appendChild(box);
+    });
+  }
 
   /* ---------- 人員選擇 ---------- */
   function mkCrew(boxId,initial,dateFn){
@@ -1226,7 +1280,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       if(r.note)it.appendChild(el('div','sub',r.note));
       addWho(it,r);
       addFlags(it,r);addRepair(it,r);
-      showThumbs(it,r.photos);
+      showThumbs(it,r.photos);showVideos(it,r.videos);
       if(r.endTime&&(isAdmin||crewOf(r).indexOf(uid)>=0)){
         var dr=window.__rpDraft||(window.__rpDraft={}),dd=dr[r.id]||(dr[r.id]={open:false,work:(r.repair&&r.repair.work)||'',mat:(r.repair&&r.repair.mat)||''});
         var rb=el('button','btn ghost small',r.repair?'編輯修繕／補傳照片':'補填修繕／補傳照片');rb.type='button';rb.style.marginTop='8px';
@@ -1234,19 +1288,22 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         rb.onclick=function(){dd.open=!dd.open;fm.hidden=!dd.open};
         var rw=el('textarea');rw.rows=3;rw.placeholder='施作內容（要跟業主請款的小型修繕）';rw.value=dd.work;rw.oninput=function(){dd.work=rw.value};
         var rm=el('textarea');rm.rows=2;rm.placeholder='材料（選填）';rm.value=dd.mat;rm.oninput=function(){dd.mat=rm.value};
-        var pbox=el('div'),pph=mkPhotos(pbox);
-        var rh=el('p','hint','補登不受打卡鎖定影響；新照片會加在原本的照片後面，不會蓋掉。');rh.style.margin='0';
+        var pbox=el('div'),pph=mkPhotos(pbox),vbox=el('div'),pvd=mkVideos(vbox);
+        var rh=el('p','hint','補登不受打卡鎖定影響；新照片、影片都會加在原本的後面，不會蓋掉。影片限 '+VID_SEC+' 秒、'+VID_MB+' MB 內。');rh.style.margin='0';
         var sv=el('button','btn small','儲存修繕');sv.type='button';
         sv.onclick=function(){
-          var work=rw.value.trim(),mat=rm.value.trim(),files=pph.files();
-          if(!work&&!files.length){toast('請填寫施作內容，或附上照片');return}
+          var work=rw.value.trim(),mat=rm.value.trim(),files=pph.files(),vfs=pvd.files();
+          if(!work&&!files.length&&!vfs.length){toast('請填寫施作內容，或附上照片、影片');return}
           sv.disabled=true;sv.textContent='儲存中…';
           uploadAll(files,{date:r.date,site:r.site,who:(uid?nameOf(uid):'主管'),tag:'修繕',offset:(r.photos||[]).length}).then(function(ids){
-            return rpc('repairAdd',{id:r.id,work:work,mat:mat,photos:ids});
-          }).then(function(res){localApply('reports',res.id,res.data);delete dr[r.id];pph.clear();toast('已儲存修繕')})
+            var vids=[];
+            return vfs.reduce(function(p,vf,i){
+              return p.then(function(){return uploadVideo(vf,function(x){sv.textContent='上傳影片 '+(i+1)+'/'+vfs.length+'　'+Math.round(x*100)+'%（請勿離開）'}).then(function(vid){vids.push(vid)})});
+            },Promise.resolve()).then(function(){return rpc('repairAdd',{id:r.id,work:work,mat:mat,photos:ids,videos:vids})});
+          }).then(function(res){localApply('reports',res.id,res.data);delete dr[r.id];pph.clear();pvd.clear();toast('已儲存修繕')})
             .catch(fail).then(function(){sv.disabled=false;sv.textContent='儲存修繕'});
         };
-        fm.appendChild(rw);fm.appendChild(rm);fm.appendChild(pbox);fm.appendChild(rh);fm.appendChild(sv);
+        fm.appendChild(rw);fm.appendChild(rm);fm.appendChild(pbox);fm.appendChild(vbox);fm.appendChild(rh);fm.appendChild(sv);
         it.appendChild(rb);it.appendChild(fm);
       }
       return it;
