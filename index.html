@@ -2398,6 +2398,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     return Math.max(0,m)/60;
   }
   function money(n){return Math.round(n).toLocaleString()}
+  var COST_MULT=1.3;/* 人事成本 ＝ 工時 × 時薪 × 1.3 */
   function costData(ym){
     var sites={},miss={},open=0;
     Object.keys(S.reports).forEach(function(id){
@@ -2407,7 +2408,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
         var nm=r.site||'（未填案場）',o=sites[nm]||(sites[nm]={site:nm,hours:0,cost:0,people:{}}),rate=hourlyOf(u);
         var pp=o.people[u]||(o.people[u]={hours:0,cost:0});
         o.hours+=hh;pp.hours+=hh;
-        if(rate>0){o.cost+=hh*rate;pp.cost+=hh*rate}else miss[u]=1;
+        if(rate>0){o.cost+=hh*rate*COST_MULT;pp.cost+=hh*rate*COST_MULT}else miss[u]=1;
       });
     });
     return {sites:sites,miss:Object.keys(miss),open:open};
@@ -2472,7 +2473,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
         dt.appendChild(mkTable(['人員','工時','成本'],Object.keys(o.people).map(function(u){var p=o.people[u];return [nameOf(u),fh(p.hours),hourlyOf(u)>0?money(p.cost):'未設薪資']})))});
       box.appendChild(dt);
     }
-    var note='工時＝離場－到場，打卡跨過 12:00–13:00 會扣掉重疊的午休；時薪＝（底薪＋技術加給＋指導加給）÷ 30 ÷ 8；同行的每個人各自用自己的時薪計算。';
+    var note='工時＝離場－到場，打卡跨過 12:00–13:00 會扣掉重疊的午休；時薪＝（底薪＋技術加給＋指導加給）÷ 30 ÷ 8；同行的每個人各自用自己的時薪計算；算完後再 × 1.3 才是最終人事成本。';
     if(cd.open)note+='　另有 '+cd.open+' 筆還沒離場打卡，未計入。';
     if(cd.miss.length)note+='　以下人員未設定薪資，成本未計：'+cd.miss.map(nameOf).join('、')+'。';
     box.appendChild(el('p','hint',note));
