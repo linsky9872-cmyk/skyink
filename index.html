@@ -1189,7 +1189,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     b.appendChild(el('hr','sep'));
     b.appendChild(el('div','hint','今日打卡紀錄'));
     if(!reps.length)b.appendChild(el('p','empty','今天還沒有人打卡。'));
-    function buildItem(r){
+    function buildItem(r,noDel){
       var it=el('div','item'),top=el('div','top');
       var l=el('div');l.appendChild(el('div','main',r.site));l.appendChild(el('div','sub',crewNames(r)));
       if(r.startTime)l.appendChild(el('div','sub','抵達 '+r.startTime+(onsite(r)?'・'+onsite(r):'')));
@@ -1197,7 +1197,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       var rt=el('div');rt.style.display='flex';rt.style.alignItems='center';
       rt.appendChild(el('span','entry-t',r.endTime||''));rt.appendChild(el('span','sub',r.endTime?'\u00a0離開':(r.date<T?'未離場（'+nice(r.date)+'）':'在場中')));
       var canDel=!rLocked(r.date)&&(isAdmin||(byOf(r)===uid&&!r.endTime&&r.inAt&&(Date.now()-Date.parse(r.inAt))<=10*60000));
-      if(canDel){
+      if(canDel&&!noDel){
         var x=el('button','x','×');x.type='button';x.setAttribute('aria-label','刪除這筆回報');
         x.onclick=function(){db.collection('reports').doc(r.id).delete().then(function(){toast('已刪除')}).catch(fail)};rt.appendChild(x);
       }
@@ -1241,7 +1241,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         if(r.inAt&&fl.some(function(t){return t.indexOf('到場時間為手動')===0})){var am=toMin(twHM(r.inAt));if(am>=lo&&am<=hi){var mk=el('div','gt-mk');mk.style.left=pct(am)+'%';tr.appendChild(mk)}}
         if(nowM>=lo&&nowM<=hi){var nw=el('div','gt-now');nw.style.left=pct(nowM)+'%';tr.appendChild(nw)}
         row.appendChild(lb);row.appendChild(tr);gt.appendChild(row);
-        var dt=buildItem(r);dt.style.display=gOpen[r.id]?'':'none';gt.appendChild(dt);
+        var dt=buildItem(r,true);dt.style.display=gOpen[r.id]?'':'none';gt.appendChild(dt);
         row.onclick=function(){gOpen[r.id]=!gOpen[r.id];dt.style.display=gOpen[r.id]?'':'none'};
       });
       b.appendChild(gt);
