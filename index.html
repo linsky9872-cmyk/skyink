@@ -1044,7 +1044,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       b.onclick=function(){
         var old=box.querySelector('iframe');if(old){old.remove();return}
         var fr=document.createElement('iframe');fr.src='https://drive.google.com/file/d/'+encodeURIComponent(id)+'/preview';fr.allow='autoplay;fullscreen';fr.allowFullscreen=true;
-        fr.style.cssText='width:100%;aspect-ratio:16/9;border:0;margin-top:8px;border-radius:8px;background:#000';box.appendChild(fr);
+        fr.style.cssText='width:100%;height:320px;border:0;margin-top:8px;border-radius:8px;background:#000';box.appendChild(fr);
       };
       box.appendChild(b);box.appendChild(lk);parent.appendChild(box);
     });
@@ -1857,7 +1857,7 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
       top.appendChild(rt);it.appendChild(top);
       if(r.note)it.appendChild(el('div','sub',r.note));
       addWho(it,r);addFlags(it,r);addRepair(it,r);
-      showThumbs(it,r.photos);
+      showThumbs(it,r.photos);showVideos(it,r.videos);
       if(isAdmin&&rLocked(r.date)){
         it.appendChild(el('div','sub','🔒 已鎖定（確認到 '+nice(lockTo())+'），不能修改或刪除'));
       }else if(isAdmin){
