@@ -1219,6 +1219,28 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       addWho(it,r);
       addFlags(it,r);addRepair(it,r);
       showThumbs(it,r.photos);
+      if(r.endTime&&(isAdmin||crewOf(r).indexOf(uid)>=0)){
+        var dr=window.__rpDraft||(window.__rpDraft={}),dd=dr[r.id]||(dr[r.id]={open:false,work:(r.repair&&r.repair.work)||'',mat:(r.repair&&r.repair.mat)||''});
+        var rb=el('button','btn ghost small',r.repair?'編輯修繕／補傳照片':'補填修繕／補傳照片');rb.type='button';rb.style.marginTop='8px';
+        var fm=el('div');fm.style.cssText='display:grid;gap:8px;margin-top:8px';fm.hidden=!dd.open;
+        rb.onclick=function(){dd.open=!dd.open;fm.hidden=!dd.open};
+        var rw=el('textarea');rw.rows=3;rw.placeholder='施作內容（要跟業主請款的小型修繕）';rw.value=dd.work;rw.oninput=function(){dd.work=rw.value};
+        var rm=el('textarea');rm.rows=2;rm.placeholder='材料（選填）';rm.value=dd.mat;rm.oninput=function(){dd.mat=rm.value};
+        var pbox=el('div'),pph=mkPhotos(pbox);
+        var rh=el('p','hint','補登不受打卡鎖定影響；新照片會加在原本的照片後面，不會蓋掉。');rh.style.margin='0';
+        var sv=el('button','btn small','儲存修繕');sv.type='button';
+        sv.onclick=function(){
+          var work=rw.value.trim(),mat=rm.value.trim(),files=pph.files();
+          if(!work&&!files.length){toast('請填寫施作內容，或附上照片');return}
+          sv.disabled=true;sv.textContent='儲存中…';
+          uploadAll(files,{date:r.date,site:r.site,who:(uid?nameOf(uid):'主管'),tag:'修繕',offset:(r.photos||[]).length}).then(function(ids){
+            return rpc('repairAdd',{id:r.id,work:work,mat:mat,photos:ids});
+          }).then(function(res){localApply('reports',res.id,res.data);delete dr[r.id];pph.clear();toast('已儲存修繕')})
+            .catch(fail).then(function(){sv.disabled=false;sv.textContent='儲存修繕'});
+        };
+        fm.appendChild(rw);fm.appendChild(rm);fm.appendChild(pbox);fm.appendChild(rh);fm.appendChild(sv);
+        it.appendChild(rb);it.appendChild(fm);
+      }
       return it;
     }
     var oldR=gd===T?reps.filter(function(r){return r.date!==T}):[],tdR=vr.filter(function(r){return r.date===gd});
@@ -3809,7 +3831,7 @@ function xlsxZip(files){
   }
   function addRepair(parent,r){
     if(!r.repair)return;
-    var d=el('div','rpt','🔧 小型修繕\n施作內容：'+r.repair.work+(r.repair.mat?'\n材料：'+r.repair.mat:''));parent.appendChild(d);
+    var lt=r.repair.late&&r.repair.lateAt?'（事後補登 '+new Date(Date.parse(r.repair.lateAt)+8*3600000).toISOString().slice(5,16).replace('T',' ').replace('-','/')+'）':'';var d=el('div','rpt','🔧 小型修繕'+lt+'\n施作內容：'+r.repair.work+(r.repair.mat?'\n材料：'+r.repair.mat:''));parent.appendChild(d);
   }
   function addFlags(parent,r){punchFlags(r).forEach(function(t){var d=el('div','sub','⚠ '+t);d.style.color='var(--amber)';parent.appendChild(d)})}
   function matchOt(s){
