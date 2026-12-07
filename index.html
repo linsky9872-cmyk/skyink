@@ -58,6 +58,7 @@ header.top h1{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spa
 header.top p{margin:2px 0 0;color:var(--muted);font-size:13px}
 #today-label{font-family:var(--font-num);font-size:22px;font-weight:600;letter-spacing:.03em;white-space:nowrap}
 h2{font-size:13px;font-weight:700;letter-spacing:.12em;color:var(--muted);margin:26px 0 10px;text-transform:uppercase}
+#m-slip h2{font-size:18px;letter-spacing:.04em;color:inherit;margin:22px 0 10px}
 .panel{display:none}.panel.on{display:block}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
 form.compose,form.card{display:grid;gap:10px}
@@ -544,12 +545,6 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 
       <div id="m-slip" hidden>
 <div class="cal-head"><button class="btn ghost small" id="sl-prev" type="button" aria-label="上個月">‹</button><div id="sl-title"></div><button class="btn ghost small" id="sl-next" type="button" aria-label="下個月">›</button></div>
-<h2>本月金額總覽（敬業獎金＋餐費）</h2>
-<p class="hint">餐費沿用「統計」的算法；遲到、事假、病假自動帶入。按「明細」可預覽、修改並下載單張圖片。</p>
-<div class="acts" style="margin:8px 0"><button class="btn small" id="sl-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="sl-csv" type="button">匯出彙整 CSV</button></div>
-<div class="card" id="sl-list"></div>
-<p class="hint" id="sl-total"></p>
-<div class="card" id="pub-sl"></div>
 <h2>遲到／早退登記</h2>
 <div class="card sl-form" id="sg-card">
 <p class="hint" style="margin-top:0">選一位師傅，在有遲到的日期下面直接填分鐘，一次填完整個月再按「儲存」。沒遲到的留空，用 Tab 鍵可以跳到下一格。早退請把類型切到「早退」。</p>
@@ -565,6 +560,12 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 <div class="acts"><button class="btn" id="sl-add" type="submit">加入登記</button><button class="btn ghost small" id="sl-cancel" type="button" hidden>取消修改</button></div>
 </form>
 <div id="sl-late"></div>
+<h2>本月金額總覽（敬業獎金＋餐費）</h2>
+<p class="hint">餐費沿用「統計」的算法；遲到、事假、病假自動帶入。按「明細」可預覽、修改並下載單張圖片。</p>
+<div class="acts" style="margin:8px 0"><button class="btn small" id="sl-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="sl-csv" type="button">匯出彙整 CSV</button></div>
+<div class="card" id="sl-list"></div>
+<p class="hint" id="sl-total"></p>
+<div class="card" id="pub-sl"></div>
 
 </div>
       <div id="m-py" hidden>
