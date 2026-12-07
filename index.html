@@ -1466,7 +1466,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     popClose();
   });
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&calPop)popClose()});
-var noteDraft=null,editEvId=null,evOrigAt='',lockDirty=false;
+var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
   function lockTo(){return (S.settings&&S.settings.lockTo)||''}
   function rLocked(d){var l=lockTo();return !!l&&!!d&&String(d)<=l}
   function shortG(g){return String(GL[g]||g).replace(/\s*組$/,'')}
@@ -1489,21 +1489,33 @@ var noteDraft=null,editEvId=null,evOrigAt='',lockDirty=false;
       var names=sortedMembers().filter(function(u){return groupOf(u)===g&&pyLeaveOn(u,date)}).map(nameOf);
       if(names.length)c.appendChild(el('div','sub',GL[g]+'：'+names.join('、')+' 請假，不算津貼'));
     });
-    c.appendChild(el('div','hint','當日備註（只有主管看得到）'));
-    var nk='note_'+date,saved=(S.slips[nk]||{}).text||'';
-    var ta=el('textarea');ta.rows=2;ta.placeholder='例：提早下班，大家沒打下班卡';
-    ta.value=(noteDraft&&noteDraft.date===date)?noteDraft.text:saved;
-    ta.oninput=function(){noteDraft={date:date,text:ta.value}};
-    c.appendChild(ta);
-    var a=el('div','acts'),sv=el('button','btn small','儲存備註');sv.type='button';
-    function save(){
-      var v=ta.value.trim();
-      var p=v?db.doc('slips/'+nk).set({date:date,text:v}):db.doc('slips/'+nk).delete();
-      p.then(function(){noteDraft=null;toast(v?'已儲存備註':'已清除備註');renderCal()}).catch(fail);
+    c.appendChild(el('hr','sep'));
+    c.appendChild(el('div','hint','備註（只有主管看得到）'));
+    var nk='note_'+date,saved=(S.slips[nk]||{}).text||'',editing=(noteEdit===date);
+    function done(msg){noteEdit=null;noteDraft=null;toast(msg);renderCal()}
+    if(saved&&!editing){
+      var nit=el('div','item'),ntop=el('div','top'),nm=el('div','main',saved);nm.style.whiteSpace='pre-wrap';
+      ntop.appendChild(nm);
+      var nbx=el('div');nbx.style.cssText='display:flex;gap:6px;align-items:center';
+      var neb=el('button','btn ghost small','修改');neb.type='button';neb.onclick=function(){noteEdit=date;noteDraft={date:date,text:saved};renderCalDetail(true)};
+      nbx.appendChild(neb);
+      nbx.appendChild(trashBtn(function(){db.doc('slips/'+nk).delete().then(function(){done('已清除備註')}).catch(fail)},'清除備註'));
+      ntop.appendChild(nbx);nit.appendChild(ntop);c.appendChild(nit);
+    }else{
+      var ta=el('textarea');ta.rows=2;ta.placeholder='例：提早下班，大家沒打下班卡';
+      ta.value=(noteDraft&&noteDraft.date===date)?noteDraft.text:saved;
+      ta.oninput=function(){noteDraft={date:date,text:ta.value}};
+      c.appendChild(ta);
+      var na=el('div','acts'),sv=el('button','btn small','儲存備註');sv.type='button';
+      sv.onclick=function(){
+        var v=ta.value.trim();
+        var p=v?db.doc('slips/'+nk).set({date:date,text:v}):db.doc('slips/'+nk).delete();
+        p.then(function(){done(v?'已儲存備註':'已清除備註')}).catch(fail);
+      };
+      na.appendChild(sv);
+      if(saved){var cx=el('button','btn ghost small','放棄修改');cx.type='button';cx.onclick=function(){noteEdit=null;noteDraft=null;renderCalDetail(true)};na.appendChild(cx)}
+      c.appendChild(na);
     }
-    sv.onclick=save;a.appendChild(sv);
-    if(saved){var cl=el('button','btn ghost small','清除備註');cl.type='button';cl.onclick=function(){ta.value='';save()};a.appendChild(cl)}
-    c.appendChild(a);c.appendChild(el('hr','sep'));
   }
   function startEvEdit(e){
     editEvId=e.id;evOrigAt=e.at||'';
@@ -1680,20 +1692,7 @@ var noteDraft=null,editEvId=null,evOrigAt='',lockDirty=false;
       });
       c.appendChild(el('hr','sep'));
     }
-    if(isAdmin)calAdminBlock(c,calSel);
-    c.appendChild(el('div','hint','請假'));
-    if(!lv.length)c.appendChild(el('p','empty','沒有人請假。'));
-    lv.forEach(function(l){
-      var it=el('div','item'),top=el('div','top');
-      top.appendChild(el('div','main',nameOf(l.uid)+' · '+l.type+(partTxt(l.part)?'（'+partTxt(l.part)+'）':'')));
-      var r=el('div');r.style.display='flex';r.style.gap='6px';
-      r.appendChild(el('span',grpCls(groupOf(l.uid)),GL[groupOf(l.uid)]));
-      if(l.st==='pending')r.appendChild(chip('pending'));
-      top.appendChild(r);it.appendChild(top);
-      if(l.end!==l.start)it.appendChild(el('div','sub',nice(l.start)+' – '+nice(l.end)));
-      c.appendChild(it);
-    });
-    c.appendChild(el('hr','sep'));c.appendChild(el('div','hint','案場'));
+    c.appendChild(el('div','hint','案場'));
     if(!rp.length)c.appendChild(el('p','empty','這天沒有案場回報。'));
     rp.forEach(function(r){
       if(r.id===editRepId){c.appendChild(repEditForm(r));return}
@@ -1715,6 +1714,19 @@ var noteDraft=null,editEvId=null,evOrigAt='',lockDirty=false;
       }
       c.appendChild(it);
     });
+    c.appendChild(el('hr','sep'));
+    c.appendChild(el('div','hint','請假'));
+    if(!lv.length)c.appendChild(el('p','empty','沒有人請假。'));
+    lv.forEach(function(l){
+      var it=el('div','item'),top=el('div','top');
+      top.appendChild(el('div','main',nameOf(l.uid)+' · '+l.type+(partTxt(l.part)?'（'+partTxt(l.part)+'）':'')));
+      var r=el('div');r.style.display='flex';r.style.gap='6px';
+      r.appendChild(el('span',grpCls(groupOf(l.uid)),GL[groupOf(l.uid)]));
+      if(l.st==='pending')r.appendChild(chip('pending'));
+      top.appendChild(r);it.appendChild(top);
+      if(l.end!==l.start)it.appendChild(el('div','sub',nice(l.start)+' – '+nice(l.end)));
+      c.appendChild(it);
+    });
     c.appendChild(el('hr','sep'));c.appendChild(el('div','hint','加班'));
     if(!ot.length)c.appendChild(el('p','empty','這天沒有加班。'));
     ot.forEach(function(o){
@@ -1730,6 +1742,7 @@ var noteDraft=null,editEvId=null,evOrigAt='',lockDirty=false;
       }
       c.appendChild(it);
     });
+    if(isAdmin){c.appendChild(el('hr','sep'));calAdminBlock(c,calSel)}
   }
   function shiftMonth(n){
     var d=parse(calYM+'-01');d.setUTCMonth(d.getUTCMonth()+n);calYM=fmt(d).slice(0,7);
