@@ -2078,10 +2078,11 @@ var gr=(S.grades[u]||{}).grade;
 var hd=el('div','ph');hd.appendChild(el('span','pno',String(ids.indexOf(u)+1)));hd.appendChild(el('b','pn',nameOf(u)));
 hd.appendChild(el('span',grpCls(groupOf(u)),GL[groupOf(u)]));
 hd.appendChild(el('span','chip '+(gr?'ok':'pending'),gr?(gr+'・'+gBand(gNum(gr)).n):'職級未設'));
+hd.appendChild(el('span','chip grp','到職 '+(h.hireDate?fp(h.hireDate):'未設')));
 card.appendChild(hd);
 var pg0=S.pay[u]||{};
 var kg=el('div','pg');
-[['到職日',h.hireDate?fp(h.hireDate):'未設'],['特休剩餘',cur?(fh(cur.remain/8)+' 天'):(bl?'尚無':'—')],['月薪',hasPay?Math.round(salaryOf(u)).toLocaleString():'未設'],['時薪',hasPay?String(Math.round(hourlyOf(u))):'—'],['薪水(每分)',hasPay?String(Math.round(salaryOf(u)/30/8/60*100)/100):'—']].forEach(function(x){var k=el('div','pk');k.appendChild(el('small',null,x[0]));k.appendChild(el('b',null,x[1]));kg.appendChild(k)});
+[['特休剩餘',cur?(fh(cur.remain/8)+' 天'):(bl?'尚無':'—')],['月薪',hasPay?Math.round(salaryOf(u)).toLocaleString():'未設'],['時薪',hasPay?String(Math.round(hourlyOf(u))):'—'],['薪水(每分)',hasPay?String(Math.round(salaryOf(u)/30/8/60*100)/100):'—']].forEach(function(x){var k=el('div','pk');k.appendChild(el('small',null,x[0]));k.appendChild(el('b',null,x[1]));kg.appendChild(k)});
 card.appendChild(kg);
 if(cur&&cur.oldLeft>0){var ow=el('div','chips');ow.appendChild(el('span','chip pending','舊特休剩 '+fh(cur.oldLeft/8)+' 天，須在 '+fp(cur.end)+' 前休完，逾期換薪'));card.appendChild(ow)}
 [['投保薪資','ins'],['勞保費','lab'],['健保費','hea']].forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x[0]));r.appendChild(el('b',null,Number(pg0[x[1]])?Number(pg0[x[1]]).toLocaleString():'未填'));card.appendChild(r)});
