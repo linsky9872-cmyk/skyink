@@ -1039,14 +1039,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     if(!vs||!vs.length)return;
     vs.forEach(function(id,i){
       var box=el('div');box.style.marginTop='8px';
-      var b=el('button','btn ghost small','▶ 播放影片 '+(i+1));b.type='button';
-      var lk=el('a','sub','在雲端硬碟開啟');lk.href='https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view';lk.target='_blank';lk.rel='noopener';lk.style.marginLeft='10px';
-      b.onclick=function(){
-        var old=box.querySelector('iframe');if(old){old.remove();return}
-        var fr=document.createElement('iframe');fr.src='https://drive.google.com/file/d/'+encodeURIComponent(id)+'/preview';fr.allow='autoplay;fullscreen';fr.allowFullscreen=true;
-        fr.style.cssText='width:100%;height:320px;border:0;margin-top:8px;border-radius:8px;background:#000';box.appendChild(fr);
-      };
-      box.appendChild(b);box.appendChild(lk);parent.appendChild(box);
+      var a=el('a','btn ghost small','▶ 播放影片 '+(i+1));a.href='https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view';a.target='_blank';a.rel='noopener';a.style.textDecoration='none';a.style.display='inline-block';
+      box.appendChild(a);parent.appendChild(box);
     });
   }
 
