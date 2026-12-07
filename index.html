@@ -560,7 +560,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 <div class="cal-head"><button class="btn ghost small" id="py-prev" type="button" aria-label="上個月">‹</button><div id="py-title"></div><button class="btn ghost small" id="py-next" type="button" aria-label="下個月">›</button></div>
 <h2>本月薪資總覽</h2>
 <p class="hint">底薪、加給取自師傅薪資設定；加班費、請假扣款、遲到早退自動計算。按「明細」可補填外地津貼等每月項目，並預覽、下載單張圖片。</p>
-<div class="acts" style="margin:8px 0"><button class="btn small" id="py-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="py-csv" type="button">匯出彙整 CSV</button></div>
+<div class="acts" style="margin:8px 0"><button class="btn small" id="py-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="py-csv" type="button">匯出彙整 CSV</button><button class="btn small" id="py-xlsx" type="button">匯出整月薪資表（Excel）</button></div>
 <div class="card" id="py-list"></div>
 <p class="hint" id="py-total"></p>
 <div class="card" id="pub-py"></div>
@@ -2998,6 +2998,202 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       ids.forEach(function(u,i){chain=chain.then(function(){b.textContent='產生中 '+(i+1)+'/'+ids.length;return pyPng(ym,u)}).then(function(bl){zip.file(pyFname(ym,u)+'.png',bl)})});
       return chain.then(function(){return zip.generateAsync({type:'blob'})});
     }).then(function(z){slSaveBlob(z,'薪資明細_'+ym+'.zip');toast('已下載')}).catch(fail).then(function(){b.disabled=false;b.textContent='全部下載圖片（ZIP）'});
+  };
+/* ===== 薪資表 xlsx 產生器（無外部套件）===== */
+function xlsxPayBook(M){
+  var cells={},merges=[],rowH={},maxR=0,maxC=0,i,c,r,k;
+  function L(c){var s='';while(c>0){var m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26)}return s}
+  function A(r,c){return L(c)+r}
+  function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')}
+  var fonts=[],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],xfs=[],xfKey={},fmts={},fmtN=164,fmtXml=[];
+  function fontId(o){var x='<font>'+(o.b?'<b/>':'')+'<sz val="'+o.sz+'"/>'+(o.color?'<color rgb="'+o.color+'"/>':'')+'<name val="新細明體"/><family val="1"/><charset val="136"/></font>';var i=fonts.indexOf(x);if(i<0){fonts.push(x);i=fonts.length-1}return i}
+  function fillId(c){if(!c)return 0;var x='<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/><bgColor indexed="64"/></patternFill></fill>';var i=fills.indexOf(x);if(i<0){fills.push(x);i=fills.length-1}return i}
+  function fmtId(f){if(!f)return 0;if(f==='#,##0')return 3;if(!fmts[f]){fmts[f]=fmtN++;fmtXml.push('<numFmt numFmtId="'+fmts[f]+'" formatCode="'+esc(f)+'"/>')}return fmts[f]}
+  function S(o){o=o||{};var d={sz:10,b:0,fill:null,h:null,fmt:null,bd:1,wrap:0,color:null,v:'center'};for(var k in o)d[k]=o[k];
+    var key=JSON.stringify(d);if(xfKey[key]!==undefined)return xfKey[key];
+    var x='<xf numFmtId="'+fmtId(d.fmt)+'" fontId="'+fontId(d)+'" fillId="'+fillId(d.fill)+'" borderId="'+(d.bd?1:0)+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="'+d.v+'"'+(d.h?' horizontal="'+d.h+'"':'')+(d.wrap?' wrapText="1"':'')+'/></xf>';
+    xfs.push(x);xfKey[key]=xfs.length-1;return xfs.length-1}
+  S({bd:0});
+  var BLUE='FFE1EAFF',ORG='FFFED4A4',PINK='FFFDDDEF',LB='FFD9E2F3',TEAL='FFD5F6F2',GOLD='FFFAF1D1',WHITE='FFFFFFFF',NUM='#,##0',YMD='yyyy/mm/dd',MD='mm/dd';
+  var sTxt=S({h:'center'}),sTxtL=S({h:'left'}),sNum=S({fmt:NUM,h:'right'}),sNumB=S({fmt:NUM,h:'right',b:1}),sHd=S({b:1,h:'center',wrap:1,fill:WHITE}),
+      sHdB=S({b:1,h:'center',wrap:1,fill:BLUE}),sHdO=S({b:1,h:'center',wrap:1,fill:ORG}),sBlueN=S({fmt:NUM,b:1,fill:BLUE,h:'right'}),sOrgN=S({fmt:NUM,b:1,fill:ORG,h:'right'}),
+      sBlueT=S({b:1,fill:BLUE,h:'center'}),sYmd=S({fmt:YMD,h:'center'}),sMdP=S({fmt:MD,h:'center',fill:PINK}),sMdO=S({fmt:MD,h:'center',fill:ORG}),sMdB=S({fmt:MD,h:'center',fill:LB}),
+      sLbN=S({fmt:NUM,fill:LB,h:'right'}),sTitle=S({bd:0,sz:12,b:1}),sTitleC=S({bd:0,sz:12,b:1,h:'center'}),sSec=S({bd:0,b:1,h:'center'}),sNote=S({bd:0}),sTeal=S({bd:0,sz:12,fill:TEAL,h:'center',b:1}),
+      sGold=S({fmt:NUM,b:1,fill:GOLD,h:'right'}),sDec=S({fmt:'#,##0.##',h:'right'}),sDecB=S({fmt:'#,##0.##',h:'right',b:1}),sBlank=S({}),sTxtB=S({h:'center',b:1});
+  function put(r,c,o){if(!cells[r])cells[r]={};cells[r][c]=o;if(r>maxR)maxR=r;if(c>maxC)maxC=c}
+  function V(r,c,v,s){if(v===null||v===undefined||v==='')put(r,c,{s:s});else put(r,c,{v:v,s:s})}
+  function F(r,c,f,s){put(r,c,{f:f,s:s})}
+  function ser(d){var p=String(d).split('-').map(Number);return Math.round(Date.UTC(p[0],p[1]-1,p[2])/86400000)+25569}
+  var n=M.members.length,ym=M.ym,roc=M.ym.slice(0,4)+'年'+Number(M.ym.slice(5,7))+'月';
+  var R1=3,TR=n+4,H1=TR+5,OT1H=H1+n+4,ROH=OT1H+n+3,LH=ROH+4,LVH=LH+n+3,MPR=LVH+n+4,MH=MPR+1,BT=MH+n+4,BH=BT+1,AT=BH+n+4,AH=AT+2;
+  var otD=M.otDates,laD=M.lateDates,lvD=M.leaveDates,awD=M.awayDates;
+  var nOt=Math.max(11,otD.length),nLa=Math.max(11,laD.length),nLv=Math.max(9,lvD.length),nAw=Math.max(13,awD.length);
+  var otTot=5+nOt,laTot=5+nLa,lvTot=6+nLv,awTot=3+nAw;
+  function ot1(i){return OT1H+1+i}function la(i){return LH+1+i}function lv(i){return LVH+1+i}function me(i){return MH+1+i}function bo(i){return BH+1+i}function aw(i){return AH+1+i}function os(i){return H1+2+i}
+  V(1,2,'晴硯有限公司',sTitle);V(1,4,roc,sTitleC);V(1,6,'薪資明細表',sTitle);
+  var hd=['職稱','姓名','到職日','勞保投\n保金額','健保投\n保金額','底薪','基本技術\n加給','進階技術\n加給','小組領導\n加給','本薪合計','餐費補助','敬業獎金','工程分潤\n其他應發','外地津貼','津貼合計','特休折現','加班費','遲到/早退','請假扣款','薪資合計','勞保費','健保費','其他應扣','扣項合計','實發金額','備註'];
+  hd.forEach(function(t,i){var c=i+1;V(2,c,t,(c===10||c===15||c===20||c===24)?sHdB:(c===25?sHdO:sHd))});
+  rowH[2]=30;
+  M.members.forEach(function(m,i){
+    var r=R1+i;
+    V(r,1,m.title,sTxt);V(r,2,m.name,sTxt);V(r,3,m.hire?ser(m.hire):'',sYmd);V(r,4,m.labIns,sNum);V(r,5,m.heaIns,sNum);
+    V(r,6,m.base,sNum);V(r,7,m.s1,sNum);V(r,8,m.s2,sNum);V(r,9,m.lead,sNum);
+    F(r,10,'SUM(F'+r+':I'+r+')',sBlueN);
+    F(r,11,'L'+me(i),sNum);F(r,12,'J'+bo(i),sNum);V(r,13,m.addV||'',sNum);F(r,14,'Q'+aw(i),sNum);
+    F(r,15,'SUM(K'+r+':N'+r+')',sBlueN);
+    V(r,16,m.cash,sNum);F(r,17,'ROUND(M'+os(i)+',0)',sNum);F(r,18,'-Q'+la(i),sNum);F(r,19,'-U'+lv(i),sNum);
+    F(r,20,'J'+r+'+O'+r+'+SUM(P'+r+':S'+r+')',sBlueN);
+    V(r,21,m.lab,sNum);V(r,22,m.hea,sNum);V(r,23,m.subV||'',sNum);
+    F(r,24,'SUM(U'+r+':W'+r+')',sBlueN);F(r,25,'T'+r+'-X'+r,sOrgN);V(r,26,m.note,sTxtL);
+  });
+  for(c=1;c<=26;c++){var rr=R1+n;V(rr,c,'',(c===10||c===15||c===20||c===24)?sBlueN:sNum)}
+  V(TR,2,'合    計',sBlueT);
+  for(c=6;c<=25;c++)F(TR,c,'SUM('+L(c)+R1+':'+L(c)+(R1+n)+')',c===25?sOrgN:sBlueN);
+  V(TR+1,2,M.note1||'',sNote);
+  V(TR+2,2,'備註：依據「敬業獎金核發辦法」，遲到每次扣減敬業獎金 100 元；無論遲到是否超過 30 分鐘，均須依規定扣除薪資。',sNote);
+  V(TR+3,2,'備註：2026/06起參閱"餐費補助管理辦法"、"敬業獎金核發辦法"',sNote);
+  V(TR+4,2,'※實發金額 = 本薪 + 餐費補助 + 敬業獎金 + 外地津貼 + 加班等，扣除勞健保；各區塊數字為公式，改動後會自動重算。',sNote);
+  V(H1,5,'加班 平日<2小時',sHd);V(H1,6,'',sHd);merges.push(A(H1,5)+':'+A(H1,6));V(H1,7,'加班 平日>2小時',sHd);V(H1,8,'',sHd);merges.push(A(H1,7)+':'+A(H1,8));V(H1,9,'休息日\n加班<2小時',sHd);V(H1,10,'',sHd);merges.push(A(H1,9)+':'+A(H1,10));V(H1,11,'休息日\n加班>2小時',sHd);V(H1,12,'',sHd);merges.push(A(H1,11)+':'+A(H1,12));rowH[H1]=30;
+  ['姓名','本薪','時薪','時數','加班費','時數','加班費','時數','加班費','時數','加班費','加班費合計'].forEach(function(t,i){V(H1+1,2+i,t,sHd)});
+  rowH[H1+1]=22;
+  M.members.forEach(function(m,i){var r=os(i),o=ot1(i);
+    V(r,2,m.name,sTxt);F(r,3,'C'+o,sNum);F(r,4,'ROUND(C'+r+'/240,0)',sNum);F(r,5,L(otTot+1)+o,sDec);F(r,6,'D'+r+'*4/3*E'+r,sNum);F(r,7,L(otTot+2)+o,sDec);F(r,8,'D'+r+'*5/3*G'+r,sNum);
+    V(r,9,'',sNum);V(r,10,'',sNum);V(r,11,'',sNum);V(r,12,'',sNum);F(r,13,'F'+r+'+H'+r+'+J'+r+'+L'+r,sNumB)});
+  V(OT1H,1,'平日加班',sSec);['姓名','本薪','時薪'].forEach(function(t,i){V(OT1H,2+i,t,sHd)});
+  for(i=0;i<nOt;i++)V(OT1H,5+i,otD[i]?ser(otD[i]):'',otD[i]?sMdB:sBlank);
+  ['加班時數\n合計','平日加班\n<2小時','平日加班\n>2小時','加班費','超過7點\n加班天數'].forEach(function(t,i){V(OT1H,otTot+i,t,sHd)});
+  rowH[OT1H]=30;
+  var dr1=L(5),dr2=L(4+nOt);
+  M.members.forEach(function(m,i){var r=ot1(i);
+    V(r,2,m.name,sTxt);m.rf===1?F(r,3,'J'+(R1+i),sNum):V(r,3,m.pay,sNum);F(r,4,'ROUND(C'+r+'/240,0)',sNum);
+    for(var k=0;k<nOt;k++)V(r,5+k,(otD[k]&&m.ot[otD[k]])||'',sDec);
+    var rg=dr1+r+':'+dr2+r;
+    F(r,otTot,'SUM('+rg+')',sDecB);F(r,otTot+1,'SUMIF('+rg+',"<=2")+COUNTIF('+rg+',">2")*2',sDec);F(r,otTot+2,L(otTot)+r+'-'+L(otTot+1)+r,sDec);
+    F(r,otTot+3,'ROUND((D'+r+'*4/3*'+L(otTot+1)+r+'+D'+r+'*5/3*'+L(otTot+2)+r+'),0)',sLbN);F(r,otTot+4,'COUNTIF('+rg+',">2")',sNum)});
+  V(ROH,1,'休息日加班',sSec);['姓名','本薪','時薪'].forEach(function(t,i){V(ROH,2+i,t,sHd)});
+  V(ROH,7,'加班時數\n合計',sHd);V(ROH,8,'假日加班\n<2小時',sHd);V(ROH,9,'假日加班\n>2小時',sHd);V(ROH,10,'加班費',sHd);rowH[ROH]=30;
+  for(i=1;i<=2;i++){var r=ROH+i;V(r,2,'',sTxt);V(r,3,'',sNum);F(r,4,'ROUND(C'+r+'/240,0)',sNum);V(r,5,'',sNum);V(r,6,'',sNum);F(r,7,'SUM(E'+r+':F'+r+')',sDec);V(r,8,'',sDec);V(r,9,'',sDec);F(r,10,'ROUND((D'+r+'*4/3*H'+r+'+D'+r+'*5/3*I'+r+'),0)',sNum)}
+  V(ROH+1,1,'中午沒有休息',sSec);
+  V(LH,1,'遲到',sSec);['姓名','月薪','薪水(每分)'].forEach(function(t,i){V(LH,2+i,t,sHd)});
+  for(i=0;i<nLa;i++)V(LH,5+i,laD[i]?ser(laD[i]):'',laD[i]?sMdP:sBlank);
+  V(LH,laTot,'分鐘數合計',sHd);V(LH,laTot+1,'遲到扣款',sHd);V(LH,laTot+2,'遲到次數',sHd);rowH[LH]=22;
+  var lr2=L(4+nLa);
+  M.members.forEach(function(m,i){var r=la(i);
+    V(r,2,m.name,sTxt);m.rf===1?F(r,3,'J'+(R1+i),sNum):V(r,3,m.pay,sNum);F(r,4,'ROUND(C'+r+'/240/60,2)',sDec);
+    for(var k=0;k<nLa;k++)V(r,5+k,(laD[k]&&m.lates[laD[k]])||'',sNum);
+    var rg='E'+r+':'+lr2+r;
+    F(r,laTot,'SUM('+rg+')',sNum);F(r,laTot+1,'ROUND(D'+r+'*'+L(laTot)+r+',0)',sLbN);F(r,laTot+2,'COUNT('+rg+')',sNum)});
+  V(LVH,1,'請假',sSec);['姓名','月薪','日薪','時薪'].forEach(function(t,i){V(LVH,2+i,t,sHd)});
+  for(i=0;i<nLv;i++)V(LVH,6+i,lvD[i]?ser(lvD[i]):'',lvD[i]?sMdO:sBlank);
+  ['病假天數','病假時數','事假天數','事假時數','病假扣款','事假扣款','扣款合計','特休天數','喪假','其他'].forEach(function(t,i){V(LVH,lvTot+i,t,sHd)});rowH[LVH]=22;
+  var vr2=L(5+nLv),cO=L(lvTot),cP=L(lvTot+1),cQ=L(lvTot+2),cR=L(lvTot+3),cS=L(lvTot+4),cT=L(lvTot+5),cU=L(lvTot+6),cV=L(lvTot+7),cW=L(lvTot+8),cX=L(lvTot+9);
+  M.members.forEach(function(m,i){var r=lv(i);
+    V(r,2,m.name,sTxt);m.rf===1?F(r,3,'J'+(R1+i),sNum):V(r,3,m.pay,sNum);F(r,4,'ROUND(C'+r+'/30,0)',sNum);F(r,5,'ROUND(C'+r+'/30/8,0)',sNum);
+    for(var k=0;k<nLv;k++){var x=lvD[k]&&m.leaves[lvD[k]];V(r,6+k,x?x.t:'',sTxt)}
+    var rg='$F'+r+':$'+vr2+r;
+    F(r,lvTot,'COUNTIF('+rg+',"病假")',sDec);V(r,lvTot+1,m.sickH||'',sDec);F(r,lvTot+2,'COUNTIF('+rg+',"事假")',sDec);V(r,lvTot+3,m.perH||'',sDec);
+    F(r,lvTot+4,'ROUND(D'+r+'*('+cO+r+'+'+cP+r+'/8)/2,0)',sNum);F(r,lvTot+5,'ROUND(D'+r+'*('+cQ+r+'+'+cR+r+'/8),0)',sNum);F(r,lvTot+6,cS+r+'+'+cT+r,sLbN);
+    F(r,lvTot+7,'COUNTIF('+rg+',"特休*")',sDec);F(r,lvTot+8,'COUNTIF('+rg+',"喪假*")',sDec);
+    F(r,lvTot+9,'COUNTA('+rg+')-COUNTIF('+rg+',"病假*")-COUNTIF('+rg+',"事假*")-COUNTIF('+rg+',"特休*")-COUNTIF('+rg+',"喪假*")',sDec)});
+  V(MPR,2,'當月應\n出勤日',sHd);V(MPR,3,M.baseDays,sNum);V(MPR,4,M.mealDay,sNum);V(MPR,5,'← 午餐單價／天',sNote);V(MPR,8,'夜間晚餐單價',sNote);V(MPR,10,M.mealNight,sNum);rowH[MPR]=30;
+  V(MH,1,'餐費補助',sSec);['姓名','病假天數','事假天數','特休天數','喪假天數','其他(颱風等)','實際出勤天數','午餐餐費','夜間加班\n天數','晚餐餐費','實發\n餐費總額'].forEach(function(t,i){V(MH,2+i,t,sHd)});rowH[MH]=30;
+  M.members.forEach(function(m,i){var r=me(i),l=lv(i),rg='$F'+l+':$'+vr2+l;
+    V(r,2,m.name,sTxt);F(r,3,'COUNTIF('+rg+',"病假*")',sNum);F(r,4,'COUNTIF('+rg+',"事假*")',sNum);F(r,5,'$'+cV+l,sNum);F(r,6,'$'+cW+l,sNum);F(r,7,'$'+cX+l,sNum);
+    F(r,8,(m.baseDays===M.baseDays?'$C$'+MPR:String(m.baseDays))+'-C'+r+'-D'+r+'-E'+r+'-F'+r+'-G'+r,sNum);
+    F(r,9,'$H'+r+'*$D$'+MPR,sNum);V(r,10,m.night,sNum);F(r,11,'J'+r+'*$J$'+MPR,sNum);F(r,12,'I'+r+'+K'+r,sNumB)});
+  V(BT,2,'敬業獎金',sTeal);V(BT,3,2000,sNum);V(BT,4,'出勤狀況 (最高扣 1,000 元)',sNote);
+  V(BH,1,'敬業獎金',sSec);['姓名','病假天數','事假天數','遲到天數','病假(150/次)','事假(300/次)','遲到(100/次)','扣項合計','實發金額','其他扣項\n(整潔/責任)','備註'].forEach(function(t,i){V(BH,2+i,t,sHd)});rowH[BH]=42;
+  M.members.forEach(function(m,i){var r=bo(i),l=lv(i);
+    V(r,2,m.name,sTxt);F(r,3,cO+l+'+'+cP+l+'/8',sDec);F(r,4,cQ+l+'+'+cR+l+'/8',sDec);
+    if(m.lateCount===m.lateTimes)F(r,5,L(laTot+2)+la(i),sNum);else V(r,5,m.lateCount,sNum);
+    F(r,6,'-(C'+r+'*150)',sNum);F(r,7,'-(D'+r+'*300)',sNum);F(r,8,'-(E'+r+'*100)',sNum);F(r,9,'MAX(SUM(F'+r+':H'+r+'),-1000)',sNum);
+    V(r,11,m.bonusOther?-m.bonusOther:'',sNum);
+    if(m.bonusZero)V(r,10,0,sGold);else F(r,10,'MAX(0,$C$'+BT+'+I'+r+'+K'+r+')',sGold);
+    V(r,12,m.bonusNote,sTxtL)});
+  V(AT,2,'外地津貼',sTeal);V(AT,3,M.awayRate+'/天',sTxt);
+  V(AH,1,'外地津貼',sSec);V(AH,2,'姓名',sHd);
+  for(i=0;i<nAw;i++)V(AH,3+i,awD[i]?ser(awD[i]):'',awD[i]?sMdB:sBlank);
+  V(AH,awTot,'總天數',sHd);V(AH,awTot+1,'實發\n外地津貼',sHd);rowH[AH]=30;
+  var ar2=L(2+nAw);
+  M.members.forEach(function(m,i){var r=aw(i);
+    V(r,2,m.name,sTxt);for(var k=0;k<nAw;k++)V(r,3+k,(awD[k]&&m.away[awD[k]])?1:'',sNum);
+    F(r,awTot,'SUM(C'+r+':'+ar2+r+')',sNum);
+    if(m.allowOverride)V(r,awTot+1,m.allow,sBlueN);else F(r,awTot+1,L(awTot)+r+'*'+M.awayRate,sBlueN)});
+  var widths={};for(c=1;c<=Math.max(maxC,26);c++)widths[c]=9.5;widths[1]=11;widths[2]=11;widths[3]=11;widths[26]=34;widths[12]=11;widths[13]=11;
+  var cols='';for(c=1;c<=Math.max(maxC,26);c++)cols+='<col min="'+c+'" max="'+c+'" width="'+widths[c]+'" customWidth="1"/>';
+  var rowsX='';
+  for(var rn=1;rn<=maxR;rn++){var rc=cells[rn];if(!rc&&!rowH[rn])continue;
+    rowsX+='<row r="'+rn+'"'+(rowH[rn]?' ht="'+rowH[rn]+'" customHeight="1"':'')+'>';
+    if(rc)Object.keys(rc).map(Number).sort(function(a,b){return a-b}).forEach(function(cn){var o=rc[cn],ref=A(rn,cn),s=' s="'+(o.s===undefined?0:o.s)+'"';
+      if(o.f!==undefined)rowsX+='<c r="'+ref+'"'+s+'><f>'+esc(o.f)+'</f></c>';
+      else if(o.v===undefined)rowsX+='<c r="'+ref+'"'+s+'/>';
+      else if(typeof o.v==='number')rowsX+='<c r="'+ref+'"'+s+'><v>'+o.v+'</v></c>';
+      else rowsX+='<c r="'+ref+'"'+s+' t="inlineStr"><is><t xml:space="preserve">'+esc(o.v)+'</t></is></c>'});
+    rowsX+='</row>'}
+  var sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" tabSelected="1"><pane xSplit="2" topLeftCell="C1" activePane="topRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>'+cols+'</cols><sheetData>'+rowsX+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(function(m){return '<mergeCell ref="'+m+'"/>'}).join('')+'</mergeCells>':'')+'<pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  var styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+(fmtXml.length?'<numFmts count="'+fmtXml.length+'">'+fmtXml.join('')+'</numFmts>':'')+'<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  var files=[
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="'+esc(M.ym.replace('-',''))+'" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',sheet]];
+  return xlsxZip(files);
+}
+function xlsxZip(files){
+  var enc=new TextEncoder(),tbl=[],i,k;
+  for(i=0;i<256;i++){var c=i;for(k=0;k<8;k++)c=c&1?(0xEDB88320^(c>>>1)):(c>>>1);tbl[i]=c>>>0}
+  function crc(b){var c=0xFFFFFFFF;for(var j=0;j<b.length;j++)c=tbl[(c^b[j])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+  var parts=[],cen=[],off=0;
+  function u16(v){return [v&255,(v>>8)&255]}function u32(v){return [v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255]}
+  files.forEach(function(f){
+    var nm=enc.encode(f[0]),d=enc.encode(f[1]),cr=crc(d);
+    var h=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(cr),u32(d.length),u32(d.length),u16(nm.length),u16(0));
+    parts.push(new Uint8Array(h),nm,d);
+    cen.push([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(cr),u32(d.length),u32(d.length),u16(nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off)),nm);
+    off+=h.length+nm.length+d.length;
+  });
+  var cs=0,cparts=[];
+  for(i=0;i<cen.length;i+=2){var a=new Uint8Array(cen[i]);cparts.push(a,cen[i+1]);cs+=a.length+cen[i+1].length}
+  var end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(cs),u32(off),u16(0)));
+  var all=parts.concat(cparts,[end]),len=0;all.forEach(function(p){len+=p.length});
+  var out=new Uint8Array(len),p=0;all.forEach(function(x){out.set(x,p);p+=x.length});return out;
+}
+
+  function pyXlsxModel(ym){
+    var ids=membersFor(ym),mm=slMeals(ym),otS={},laS={},lvS={},awS={},mem=[],bdMax=0,awd=awayDoc(ym);
+    ids.forEach(function(u){
+      var c=pyCalc(ym,u),dc=c.dc,pay=S.pay[u]||{},hr=S.hr[u]||{},cl=slCalc(ym,u,mm),bds=baseDays(ym,u),bset={};
+      bds.forEach(function(d){bset[d]=1});if(bds.length>bdMax)bdMax=bds.length;
+      var m={name:nameOf(u),title:'',hire:hr.hireDate||'',labIns:pyNum(pay.ins)||'',heaIns:pyNum(pay.ins)||'',base:c.A[0][1],s1:c.A[1][1],s2:c.A[2][1],lead:c.A[3][1],addV:dc.addV||0,cash:pyNum(dc.lpay)+pyNum(dc.cpay),lab:c.B[0][1],hea:c.B[1][1],subV:dc.subV||0,rf:c.rf,pay:slSalary(u),ot:{},lates:{},leaves:{},away:{},sickH:0,perH:0,baseDays:bds.length,night:Object.keys(pyNight(ym,u)).length};
+      Object.keys(c.od).forEach(function(d){var h=Number(c.od[d])||0;if(h>0){m.ot[d]=h;otS[d]=1}});
+      slLates(ym,u).forEach(function(x){if(x.min>0){m.lates[x.date]=(m.lates[x.date]||0)+x.min;laS[x.date]=1}});
+      m.lateCount=cl.ls.count;m.lateTimes=Object.keys(m.lates).length;
+      var wS=slLeave(ym,u,'病假').w,wP=slLeave(ym,u,'事假').w,lvd={};
+      Object.keys(S.leaves).forEach(function(id){
+        var l=S.leaves[id];if(l.uid!==u||statusOf(id)!=='approved')return;
+        var e=l.end||l.start,d=l.start,g=0;
+        while(d<=e&&g<400){
+          lvd[d]=1;
+          if(bset[d]&&!m.leaves[d]){var t=l.type,w=1;if(t==='病假')w=wS[d];else if(t==='事假')w=wP[d];if(w===undefined)w=1;
+            if(w<1){t=t+'('+(Math.round(w*800)/100)+'小時)';if(l.type==='病假')m.sickH+=w*8;else m.perH+=w*8}
+            m.leaves[d]={t:t};lvS[d]=1}
+          d=addDays(d,1);g++;
+        }
+      });
+      m.sickH=Math.round(m.sickH*100)/100;m.perH=Math.round(m.perH*100)/100;
+      var g0=groupOf(u),nt=pyNight(ym,u);
+      Object.keys(awd).forEach(function(d){if((awd[d]||[]).indexOf(g0)<0||lvd[d])return;if(parse(d).getUTCDay()===5&&nt[d])return;m.away[d]=1;awS[d]=1});
+      m.allow=dc.allow;m.allowOverride=dc.allow!==Object.keys(m.away).length*150;
+      m.bonusOther=cl.atd+cl.tol;m.bonusZero=!!(cl.x.nf||cl.awolOn);m.bonusNote=cl.x.nf?'不發':(cl.awolOn?'曠職':'');m.bonusApp=cl.bonus;m.mealApp=cl.meal;
+      var nn=[];if(c.rf<1)nn.push('離職按'+Math.round(c.rf*30)+'/30日計');if(dc.addV)nn.push(dc.addN+' '+dc.addV);if(dc.subV)nn.push(dc.subN+' '+dc.subV);if(m.allowOverride)nn.push('外地津貼手動調整');if(m.lateCount)nn.push('遲到'+m.lateCount+'次'+cl.ls.min+'分');
+      m.note=nn.join('；');m.netApp=c.net;mem.push(m);
+    });
+    var ad=Object.keys(awd).filter(function(d){return (awd[d]||[]).length}).sort().map(function(d){return slMd(d)+'('+awd[d].map(function(g){return (GL[g]||g)}).join('、')+')'});
+    return {ym:ym,members:mem,otDates:Object.keys(otS).sort(),lateDates:Object.keys(laS).sort(),leaveDates:Object.keys(lvS).sort(),awayDates:Object.keys(awS).sort(),baseDays:bdMax,mealDay:MEAL_DAY,mealNight:MEAL_NIGHT,awayRate:150,note1:ad.length?'※外地案場：'+ad.join('、'):''};
+  }
+  $('py-xlsx').onclick=function(){
+    try{var u8=xlsxPayBook(pyXlsxModel(py.ym));slSaveBlob(new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'薪資表_'+py.ym+'.xlsx');toast('已下載 '+py.ym+' 薪資表')}catch(e){fail(e)}
   };
   $('py-csv').onclick=function(){
     var ym=py.ym,rows=[['姓名','月份','底薪','基本技術加給','進階技術加給','指導加給','加班時數','加班費','未休特休工資','未補休折發','外地津貼','其他應發','應發合計','勞保費','健保費','事假扣款','病假扣款','遲到早退','其他應扣','應扣合計','實領合計']];
