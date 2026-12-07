@@ -2085,7 +2085,7 @@ var kg=el('div','pg');
 [['特休剩餘',cur?(fh(cur.remain/8)+' 天'):(bl?'尚無':'—')],['月薪',hasPay?Math.round(salaryOf(u)).toLocaleString():'未設'],['時薪',hasPay?String(Math.round(hourlyOf(u))):'—'],['薪水(每分)',hasPay?String(Math.round(salaryOf(u)/30/8/60*100)/100):'—']].forEach(function(x){var k=el('div','pk');k.appendChild(el('small',null,x[0]));k.appendChild(el('b',null,x[1]));kg.appendChild(k)});
 card.appendChild(kg);
 if(cur&&cur.oldLeft>0){var ow=el('div','chips');ow.appendChild(el('span','chip pending','舊特休剩 '+fh(cur.oldLeft/8)+' 天，須在 '+fp(cur.end)+' 前休完，逾期換薪'));card.appendChild(ow)}
-[['投保薪資','ins'],['勞保費','lab'],['健保費','hea']].forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x[0]));r.appendChild(el('b',null,Number(pg0[x[1]])?Number(pg0[x[1]]).toLocaleString():'未填'));card.appendChild(r)});
+[['投保薪資','ins'],['勞保費','lab'],['健保費','hea']].forEach(function(x){var r=el('div','pr');r.appendChild(el('span',null,x[0]));r.appendChild(el('b',null,Number(insAt(u,T.slice(0,7))[x[1]])?Number(insAt(u,T.slice(0,7))[x[1]]).toLocaleString():'未填'));card.appendChild(r)});
 if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el('span','chip pending','PIN 未設'));if(!h.hireDate)wn.appendChild(el('span','chip pending','到職日未設'));if(!hasPay)wn.appendChild(el('span','chip pending','薪資未設'));card.appendChild(wn)}
         var r2=el('div','row2');
         var l1=el('label',null,'到職日'),hi=el('input');hi.type='date';hi.value=h.hireDate||'';l1.appendChild(hi);
@@ -2113,11 +2113,47 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
         var insg=el('div','row2');insg.style.marginTop='8px';var ins_={};
         [['ins','投保薪資'],['lab','勞保費（月）'],['hea','健保費（月）']].forEach(function(k){var lb=el('label',null,k[1]),ii=el('input');ii.type='number';ii.min='0';ii.step='1';ii.inputMode='numeric';ii.value=pay[k[0]]!=null&&pay[k[0]]!==''?pay[k[0]]:'';ins_[k[0]]=ii;lb.appendChild(ii);insg.appendChild(lb)});
         pdt.appendChild(insg);pdt.appendChild(el('p','hint','勞保、健保滿一個月後每月固定；入職不滿一個月時，在「薪資明細」的該月明細另外填實際金額。'));
+        var hist=(Array.isArray(pay.insHist)?pay.insHist:[]).filter(function(x){return x&&x.from}).sort(function(a,b){return a.from<b.from?-1:1});
+        var hh=el('div','hint','勞健保調整紀錄（依生效月份自動套用；上面那組用在最早調整之前的月份）');hh.style.marginTop='10px';pdt.appendChild(hh);
+        var hbox=el('div');pdt.appendChild(hbox);
+        var nf=function(v){return Math.round(Number(v)||0).toLocaleString()};
+        function saveHist(msg){return db.doc('pay/'+u).set(Object.assign({},S.pay[u]||{},{insHist:hist.slice()})).then(function(){toast(msg)}).catch(fail)}
+        function drawHist(){
+          hbox.innerHTML='';
+          if(!hist.length){hbox.appendChild(el('p','hint','目前沒有調整紀錄，所有月份都用上面那組。'));return}
+          var r0=el('div','sub','～ '+shiftYm(hist[0].from,-1).replace('-','/')+'　用上面那組');r0.style.cssText='padding:6px 0;font-size:13px;color:var(--muted)';hbox.appendChild(r0);
+          hist.forEach(function(x,i){
+            var r=el('div');r.style.cssText='display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line,#e6ebe9);font-size:13px;flex-wrap:wrap';
+            r.appendChild(el('b',null,x.from.replace('-','/')+' 起'));
+            r.appendChild(el('span',null,'投保 '+nf(x.ins)+'・勞保 '+nf(x.lab)+'・健保 '+nf(x.hea)));
+            var tb=trashBtn(function(){hist.splice(i,1);saveHist('已刪除這筆調整').then(drawHist)},'刪除這筆調整');tb.style.marginLeft='auto';r.appendChild(tb);
+            hbox.appendChild(r);
+          });
+        }
+        drawHist();
+        var an=el('div','hint','新增調整');an.style.marginTop='8px';pdt.appendChild(an);
+        var am=el('input');am.type='month';
+        var ni=function(){var i=el('input');i.type='number';i.min='0';i.step='1';i.inputMode='numeric';return i};
+        var ai2=ni(),al=ni(),ah=ni();
+        var lm=el('label',null,'從哪個月起');lm.appendChild(am);var li=el('label',null,'投保薪資');li.appendChild(ai2);
+        var ll=el('label',null,'勞保費（月）');ll.appendChild(al);var lh=el('label',null,'健保費（月）');lh.appendChild(ah);
+        var ra=el('div','row2');ra.appendChild(lm);ra.appendChild(li);pdt.appendChild(ra);
+        var rb=el('div','row2');rb.appendChild(ll);rb.appendChild(lh);pdt.appendChild(rb);
+        var addb=el('button','btn ghost small','加入調整');addb.type='button';
+        addb.onclick=function(){
+          var f=am.value;if(!/^\d{4}-\d{2}$/.test(f)){toast('請選擇生效月份');return}
+          if(ai2.value===''||al.value===''||ah.value===''){toast('投保薪資、勞保費、健保費都要填');return}
+          hist=hist.filter(function(x){return x.from!==f});hist.push({from:f,ins:Number(ai2.value)||0,lab:Number(al.value)||0,hea:Number(ah.value)||0});hist.sort(function(a,b){return a.from<b.from?-1:1});
+          addb.disabled=true;
+          saveHist('已加入 '+f.replace('-','/')+' 起的勞健保').then(function(){am.value='';ai2.value='';al.value='';ah.value='';drawHist()}).then(function(){addb.disabled=false});
+        };
+        pdt.appendChild(addb);
+
         var hl=el('p','hint');pdt.appendChild(hl);
         function showHr(){var t=0;PAY_KEYS.forEach(function(k){if(k[0]!=='meal'&&k[0]!=='bonus')t+=Number(pin_[k[0]].value)||0});hl.textContent='月薪（底薪＋技術加給＋領導，不含伙食與敬業獎金）'+Math.round(t).toLocaleString()+' 元　→　時薪 '+(t>0?(Math.round(t/30/8*100)/100).toLocaleString():'0')+' 元（合計 ÷ 30 ÷ 8）'}
         PAY_KEYS.forEach(function(k){pin_[k[0]].oninput=showHr});showHr();
         var pvb=el('button','btn ghost small','儲存薪資');pvb.type='button';
-        pvb.onclick=function(){var d={};PAY_KEYS.forEach(function(k){d[k[0]]=Number(pin_[k[0]].value)||0});['ins','lab','hea'].forEach(function(k){d[k]=Number(ins_[k].value)||0});pvb.disabled=true;db.doc('pay/'+u).set(d).then(function(){toast('已儲存 '+nameOf(u)+' 的薪資')}).catch(fail).then(function(){pvb.disabled=false})};
+        pvb.onclick=function(){var d={};PAY_KEYS.forEach(function(k){d[k[0]]=Number(pin_[k[0]].value)||0});['ins','lab','hea'].forEach(function(k){d[k]=Number(ins_[k].value)||0});d.insHist=hist.slice();pvb.disabled=true;db.doc('pay/'+u).set(d).then(function(){toast('已儲存 '+nameOf(u)+' 的薪資')}).catch(fail).then(function(){pvb.disabled=false})};
         pdt.appendChild(pvb);secP.appendChild(pdt);
                 if(hp&&meAdm&&meAdm.main){
           var vr=el('div');vr.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0';
@@ -2684,6 +2720,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   var INS_KEYS=[['ins','投保薪資'],['lab','勞保費'],['hea','健保費']];
   var LV_TYPES=['事假','病假','喪假','婚假','公傷假','生理假','產假／陪產假','颱風假','公假','補休','其他'];
   function pyNum(v){return Number(v)||0}
+  function insAt(u,ym){var p=S.pay[u]||{},h=Array.isArray(p.insHist)?p.insHist:[],best=null;h.forEach(function(x){if(x&&x.from&&x.from<=ym&&(!best||x.from>best.from))best=x});var o=best||p;return {ins:pyNum(o.ins),lab:pyNum(o.lab),hea:pyNum(o.hea)}}
   function pyDoc(ym,u){
     var d=S.slips[ym+'_'+u]||{};
     return {allow:(d.allow===undefined||d.allow===null||d.allow==='')?pyAway(ym,u):pyNum(d.allow),lpay:(d.lpay===undefined||d.lpay===null||d.lpay==='')?pyCashAuto(ym,u):pyNum(d.lpay),cpay:pyNum(d.cpay),addN:d.addN||'其他應發',addV:pyNum(d.addV),subN:d.subN||'其他應扣',subV:pyNum(d.subV),
@@ -2786,7 +2823,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     var sk=slLeave(ym,u,'病假'),pe=slLeave(ym,u,'事假'),ls=slLateStat(ym,u);
     var rf=pyResignF(ym,u),A=[['底薪',Math.round(pyNum(pay.base)*rf)],['基本技術加給',Math.round(pyNum(pay.skill1)*rf)],['進階技術加給',Math.round(pyNum(pay.skill2)*rf)],['指導加給',Math.round(pyNum(pay.lead)*rf)],['加班費',opay],['未休特別休假工資',dc.lpay],['未補休折發工資',dc.cpay],['外地津貼',dc.allow]];
     if(dc.addV)A.push([dc.addN,dc.addV]);
-    var lab=dc.labM===''?pyNum(pay.lab):dc.labM,hea=dc.heaM===''?pyNum(pay.hea):dc.heaM;
+    var ia=insAt(u,ym),lab=dc.labM===''?ia.lab:dc.labM,hea=dc.heaM===''?ia.hea:dc.heaM;
     var B=[['勞保費',lab],['健保費',hea],['事假扣款',Math.round(day*pe.days)],['病假扣款',Math.round(day*0.5*sk.days)],['遲到早退',ls.ded]];
     if(dc.subV)B.push([dc.subN,dc.subV]);else B.push(['其他應扣',0]);
     var ta=0,tb=0;A.forEach(function(x){ta+=x[1]});B.forEach(function(x){tb+=x[1]});
@@ -2878,7 +2915,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     var g3=el('div','row2');g3.appendChild(inp('其他應發名稱','addN','text',d.addN==='其他應發'?'':d.addN,'例：專案獎金'));g3.appendChild(inp('其他應發金額','addV','number',d.addV||''));f.appendChild(g3);
     var g4=el('div','row2');g4.appendChild(inp('其他應扣名稱','subN','text',d.subN==='其他應扣'?'':d.subN,'例：福利金'));g4.appendChild(inp('其他應扣金額','subV','number',d.subV||''));f.appendChild(g4);
     f.appendChild(el('div','sub','勞健保（留空＝用師傅卡片的固定金額；入職不滿一個月時手動填本月實際金額）'));
-    var g5=el('div','row2');g5.appendChild(inp('本月勞保費','labM','number',d.labM,'固定 '+slN(pyNum(pay.lab))));g5.appendChild(inp('本月健保費','heaM','number',d.heaM,'固定 '+slN(pyNum(pay.hea))));f.appendChild(g5);
+    var g5=el('div','row2');g5.appendChild(inp('本月勞保費','labM','number',d.labM,'固定 '+slN(insAt(u,ym).lab)));g5.appendChild(inp('本月健保費','heaM','number',d.heaM,'固定 '+slN(insAt(u,ym).hea)));f.appendChild(g5);
     var dv=el('button','btn','下載這張圖片');dv.type='button';
     dv.onclick=function(){dv.disabled=true;dv.textContent='產生中…';pyPng(ym,u).then(function(b){slSaveBlob(b,pyFname(ym,u)+'.png')}).catch(fail).then(function(){dv.disabled=false;dv.textContent='下載這張圖片'})};
     f.appendChild(dv);box.appendChild(f);
@@ -3166,7 +3203,7 @@ function xlsxZip(files){
     ids.forEach(function(u){
       var c=pyCalc(ym,u),dc=c.dc,pay=S.pay[u]||{},hr=S.hr[u]||{},cl=slCalc(ym,u,mm),bds=baseDays(ym,u),bset={};
       bds.forEach(function(d){bset[d]=1});if(bds.length>bdMax)bdMax=bds.length;
-      var m={name:nameOf(u),title:'',hire:hr.hireDate||'',labIns:pyNum(pay.ins)||'',heaIns:pyNum(pay.ins)||'',base:c.A[0][1],s1:c.A[1][1],s2:c.A[2][1],lead:c.A[3][1],addV:dc.addV||0,cash:pyNum(dc.lpay)+pyNum(dc.cpay),lab:c.B[0][1],hea:c.B[1][1],subV:dc.subV||0,rf:c.rf,pay:slSalary(u),ot:{},lates:{},leaves:{},away:{},sickH:0,perH:0,baseDays:bds.length,night:Object.keys(pyNight(ym,u)).length};
+      var m={name:nameOf(u),title:'',hire:hr.hireDate||'',labIns:insAt(u,ym).ins||'',heaIns:insAt(u,ym).ins||'',base:c.A[0][1],s1:c.A[1][1],s2:c.A[2][1],lead:c.A[3][1],addV:dc.addV||0,cash:pyNum(dc.lpay)+pyNum(dc.cpay),lab:c.B[0][1],hea:c.B[1][1],subV:dc.subV||0,rf:c.rf,pay:slSalary(u),ot:{},lates:{},leaves:{},away:{},sickH:0,perH:0,baseDays:bds.length,night:Object.keys(pyNight(ym,u)).length};
       Object.keys(c.od).forEach(function(d){var h=Number(c.od[d])||0;if(h>0){m.ot[d]=h;otS[d]=1}});
       slLates(ym,u).forEach(function(x){if(x.min>0){m.lates[x.date]=(m.lates[x.date]||0)+x.min;laS[x.date]=1}});
       m.lateCount=cl.ls.count;m.lateTimes=Object.keys(m.lates).length;
