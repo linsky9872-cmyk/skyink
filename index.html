@@ -223,7 +223,7 @@ button.tile{cursor:pointer}
 .tile .v small{font-size:13px;font-family:var(--font-body);font-weight:400;color:var(--muted);margin-left:4px}
 .tile.hot{border-color:var(--amber);background:var(--amber-tint)}
 .pcard{margin-top:10px}
-.pcard .nums{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 4px}
+.pcard .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:8px 0 4px}.pcard .nums b small{display:block;font-family:var(--font-body);font-size:12px;font-weight:400;color:var(--muted);line-height:1.3;margin-top:2px}
 .pcard .nums div{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}
 .pcard .nums b{font-family:var(--font-num);font-size:26px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
 .pcard .ln{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
@@ -2146,7 +2146,12 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
       top.appendChild(el('b',null,nameOf(u)));top.appendChild(el('span',grpCls(groupOf(u)),GL[groupOf(u)]));c.appendChild(top);
       var nums=el('div','nums');
       function num(k,v){var d=el('div');d.appendChild(document.createTextNode(k));d.appendChild(el('b',null,v));nums.appendChild(d)}
-      num('請假（小時）',fh(r.lvH));num('加班（次）',String(r.otH));num('特休剩餘（小時）',cur?fh(cur.remain):'—');
+      var by={};groupByType(r.lv).forEach(function(g){by[g.type]=g.h});
+      function numT(k,h,lab){var d=el('div');d.appendChild(document.createTextNode(lab||k));var b=el('b',null,fh(h/8)+' 天');b.appendChild(el('small',null,'（'+fh(h)+' 小時）'));d.appendChild(b);nums.appendChild(d)}
+      ['特休','病假','事假'].forEach(function(k){numT(k,by[k]||0)});
+      Object.keys(by).forEach(function(k){if(['特休','病假','事假'].indexOf(k)<0&&by[k]>0)numT(k,by[k])});
+      num('加班（次）',String(r.otH));
+      if(cur)numT('特休剩餘',cur.remain,'特休剩餘');else num('特休剩餘','—');
       c.appendChild(nums);
       groupByType(r.lv).forEach(function(g){
         var blk=el('div');blk.style.marginTop='8px';
