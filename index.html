@@ -309,7 +309,8 @@ body.mgr nav.tabs [data-tab=leave],body.mgr nav.tabs [data-tab=overtime],body.mg
 .sg-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.sg-h{text-align:center;font-size:12px;color:var(--muted);font-weight:700}.sg-c{display:grid!important;gap:2px;font-size:11px;color:var(--muted);text-align:center}.sg-c input{width:100%;min-height:40px;padding:4px!important;text-align:center;font-size:15px}.sg-c.we{opacity:.8}
 .pcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;display:grid;gap:8px}.ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pno{color:var(--muted);font-size:13px}.pn{font-size:18px}.pg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pk{background:var(--bg);border-radius:10px;padding:8px 10px}.pk small{display:block;color:var(--muted);font-size:12px}.pk b{font-size:16px}.pr{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px}.ptabs{display:flex;gap:6px}.ptab{flex:1;padding:9px 4px;border-radius:10px;border:0;background:var(--accent-tint);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}.ptab.on{background:var(--accent);color:var(--accent-ink)}.ppanel{display:grid;gap:10px;background:var(--bg);border-radius:10px;padding:10px}.ppanel>div{display:grid;gap:10px}
 .aw-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.aw-h{text-align:center;font-size:12px;color:var(--muted)}.aw-c{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;display:grid;align-content:center;justify-items:center;padding:2px;cursor:pointer}.aw-c small{font-size:10px;color:var(--accent);font-weight:700}.aw-c.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.aw-c.on small{color:var(--accent-ink)}.aw-c.rq{background:#fff3c4;border-color:#e0b400;color:#222}.aw-c.dn{background:#d8f0dc;border-color:#58b36b;color:#222}.aw-c.sel{outline:2px solid var(--accent);outline-offset:1px}.aw-c.rq small,.aw-c.dn small{color:#444}
-#m-slip>.cal-head,#m-py>.cal-head{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hdr-h,64px) + var(--sub-h,58px) + 60px);z-index:6;background:var(--bg);padding:8px 0;margin:0}
+#m-dash>.cal-head{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hdr-h,64px) + var(--sub-h,58px));z-index:6;background:var(--bg);padding:8px 0;margin:0}
+#m-stats>.cal-head,#m-slip>.cal-head,#m-py>.cal-head{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hdr-h,64px) + var(--sub-h,58px) + 60px);z-index:6;background:var(--bg);padding:8px 0;margin:0}
 </style>
 </head>
 <body>
@@ -553,8 +554,8 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
       <div id="m-slip" hidden>
 <div class="seg"><button class="segb" type="button" data-go="slip" aria-pressed="false">獎金明細</button><button class="segb" type="button" data-go="py" aria-pressed="false">薪資明細</button></div>
 <div class="cal-head"><button class="btn ghost small" id="sl-prev" type="button" aria-label="上個月">‹</button><div id="sl-title"></div><button class="btn ghost small" id="sl-next" type="button" aria-label="下個月">›</button></div>
-<h2>本月金額總覽（敬業獎金＋餐費）</h2>
-<p class="hint">餐費沿用「統計」的算法；遲到、事假、病假自動帶入。按「明細」可預覽、修改並下載單張圖片。</p>
+<h2>本月金額總覽（敬業獎金＋餐費＋外地津貼）</h2>
+<p class="hint">餐費沿用「統計」的算法；遲到、事假、病假自動帶入；外地津貼依最下方的外地日曆自動算。按「明細」可預覽、修改並下載單張圖片。</p>
 <div class="acts" style="margin:8px 0"><button class="btn small" id="sl-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="sl-csv" type="button">匯出彙整 CSV</button></div>
 <div class="card" id="sl-list"></div>
 <p class="hint" id="sl-total"></p>
@@ -574,19 +575,19 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
 <label>備註（選填）<input id="sl-note" type="text" placeholder="例：塞車"></label>
 <div class="acts"><button class="btn" id="sl-add" type="submit">加入登記</button><button class="btn ghost small" id="sl-cancel" type="button" hidden>取消修改</button></div>
 </form>
+<h2>外地津貼（日曆）</h2>
+<div class="card" id="py-away"></div>
 
 </div>
       <div id="m-py" hidden>
 <div class="seg"><button class="segb" type="button" data-go="slip" aria-pressed="false">獎金明細</button><button class="segb" type="button" data-go="py" aria-pressed="false">薪資明細</button></div>
 <div class="cal-head"><button class="btn ghost small" id="py-prev" type="button" aria-label="上個月">‹</button><div id="py-title"></div><button class="btn ghost small" id="py-next" type="button" aria-label="下個月">›</button></div>
 <h2>本月薪資總覽</h2>
-<p class="hint">底薪、加給取自師傅薪資設定；加班費、請假扣款、遲到早退自動計算。按「明細」可補填外地津貼等每月項目，並預覽、下載單張圖片。</p>
+<p class="hint">底薪、加給取自師傅薪資設定；加班費、請假扣款、遲到早退自動計算。按「明細」可補填其他應發、勞健保等每月項目，並預覽、下載單張圖片。</p>
 <div class="acts" style="margin:8px 0"><button class="btn small" id="py-zip" type="button">全部下載圖片（ZIP）</button><button class="btn ghost small" id="py-csv" type="button">匯出彙整 CSV</button><button class="btn small" id="py-xlsx" type="button">匯出整月薪資表（Excel）</button></div>
 <div class="card" id="py-list"></div>
 <p class="hint" id="py-total"></p>
 <div class="card" id="pub-py"></div>
-<h2>外地津貼（日曆）</h2>
-<div class="card" id="py-away"></div>
 <h2>加班時數登記</h2>
 <div class="card" id="py-otcal"></div>
 <form class="card sl-form" id="py-form" autocomplete="off">
@@ -1686,8 +1687,8 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
     if(i>=0)a.splice(i,1);else a.push(g);
     if(a.length)days[date]=a;else delete days[date];
     var key='awayplan_'+ym,prev=S.slips[key]||null,nd={ym:ym,days:days};
-    localApply('slips',key,nd);renderCal();try{renderPay(true)}catch(e){}
-    return db.doc('slips/'+key).set(nd).catch(function(e){localApply('slips',key,prev);renderCal();try{renderPay(true)}catch(x){}fail(e)});
+    localApply('slips',key,nd);renderCal();try{renderSlip(true)}catch(e){}
+    return db.doc('slips/'+key).set(nd).catch(function(e){localApply('slips',key,prev);renderCal();try{renderSlip(true)}catch(x){}fail(e)});
   }
   function calAdminBlock(c,date){
     c.appendChild(el('div','hint','外地案場（只有主管看得到）'));
@@ -2743,8 +2744,8 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     var aLate=ls.count*100,aPer=pe.days*300,aSick=sk.days*150,awolOn=x.awol>=1;
     var attSub=awolOn?2000:Math.min(1000,aLate+aPer+aSick);
     var atd=Math.min(600,x.cmp*300+x.trash*200+x.uni*100),tol=Math.min(400,x.dirty*150+x.mess*150+x.lost*400);
-    var tot=attSub+atd+tol,bonus=x.nf?0:Math.max(0,2000-tot),meal=(mm||slMeals(ym))[u]||0;
-    return {ls:ls,sk:sk,pe:pe,x:x,aLate:aLate,aPer:aPer,aSick:aSick,awolOn:awolOn,attSub:attSub,atd:atd,tol:tol,tot:tot,bonus:bonus,meal:meal,sum:bonus+meal};
+    var allow=pyDoc(ym,u).allow;var tot=attSub+atd+tol,bonus=x.nf?0:Math.max(0,2000-tot),meal=(mm||slMeals(ym))[u]||0;
+    return {ls:ls,sk:sk,pe:pe,x:x,aLate:aLate,aPer:aPer,aSick:aSick,awolOn:awolOn,attSub:attSub,atd:atd,tol:tol,tot:tot,bonus:bonus,meal:meal,allow:allow,sum:bonus+meal+allow};
   }
   var SLCSS=[
     '.slp{width:794px;height:1123px;padding:56px;position:relative;background:#fff;color:#1d1a14;font-family:"Noto Sans TC","Noto Sans CJK TC",sans-serif;box-sizing:border-box;line-height:1.35}',
@@ -2760,17 +2761,18 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     '.slp .grp{background:#f7f4ec;font-weight:700;text-align:center}.slp .grp small{display:block;color:#b3382c;font-weight:600;margin-top:2px}',
     '.slp .red{color:#b3382c;font-weight:700}.slp .tot td{font-weight:800;background:#f3eee2}.slp .mut{color:#6b6252}',
     '.slp .sum{display:flex;gap:12px;margin-top:20px}.slp .box{flex:1;border:1.5px solid #16130e;border-radius:10px;padding:12px 16px}',
-    '.slp .box small{display:block;font-size:12px;color:#6b6252}.slp .box b{font-size:24px}',
+    '.slp .box small{display:block;font-size:12px;color:#6b6252}.slp .box b{font-size:21px}.slp .box.big{flex:1.7}',
     '.slp .box.big{background:#16130e;color:#f5f0e6}.slp .box.big small{color:#cfc7b6}.slp .box.big b{color:#e2c48a}',
     '.slp .chk{margin-top:14px;font-size:12.5px;color:#4a4333}.slp .sig{margin-top:12px}.slp .sig td{height:46px}.slp .sig th{width:25%}',
     '.slp .date{color:#aaa;text-align:center;font-size:12px}',
     '.slp .foot{position:absolute;bottom:40px;left:56px;right:56px;font-size:11px;color:#9a917e;display:flex;justify-content:space-between}'
   ].join('');
   function slHtml(ym,u,c){
-    var x=c.x,rem=[],lb=c.ls.list.filter(function(l){return l.min>0}).map(function(l){return (l.kind==='遲到'?'':'早退 ')+slMd(l.date)});
-    if(lb.length)rem.push(lb.join('、'));
-    if(c.sk.dates.length)rem.push('病假 '+c.sk.dates.map(function(d){return slMdw(d,c.sk.w)}).join('、'));
-    if(c.pe.dates.length)rem.push('事假 '+c.pe.dates.map(function(d){return slMdw(d,c.pe.w)}).join('、'));
+    var x=c.x,rem=[],lbL=c.ls.list.filter(function(l){return l.min>0&&l.kind==='遲到'}).map(function(l){return slMd(l.date)}),lbE=c.ls.list.filter(function(l){return l.min>0&&l.kind!=='遲到'}).map(function(l){return slMd(l.date)});
+    if(lbL.length)rem.push('遲到：'+lbL.join('、'));
+    if(lbE.length)rem.push('早退：'+lbE.join('、'));
+    if(c.sk.dates.length)rem.push('病假：'+c.sk.dates.map(function(d){return slMdw(d,c.sk.w)}).join('、'));
+    if(c.pe.dates.length)rem.push('事假：'+c.pe.dates.map(function(d){return slMdw(d,c.pe.w)}).join('、'));
     if(x.rA)rem.push(x.rA);
     var remA=rem.map(slEsc).join('<br>');
     var cat1=c.awolOn?'-2,000 元（曠職）':(c.attSub>0?'-'+slN(c.attSub)+' 元'+(c.attSub>=1000?'（上限）':''):'0 元');
@@ -2778,7 +2780,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     var bl=x.nf?'敬業獎金實發（非整月，不發放）':c.awolOn?'敬業獎金實發（曠職，不發放）':'敬業獎金實發（2,000 − '+slN(c.tot)+'）';
     var n2=x.cmp+x.trash+x.uni,n3=x.dirty+x.mess+x.lost;
     return '<div class="slp"><style>'+SLCSS+'</style>'
-    +'<div class="top"><div><div class="brand">晴硯營造　SKYINK CONSTRUCTION</div><div class="ttl">敬業獎金／餐費補助　領取明細</div></div><div class="mon">'+slRoc(ym)+'</div></div>'
+    +'<div class="top"><div><div class="brand">晴硯營造　SKYINK CONSTRUCTION</div><div class="ttl">敬業獎金／餐費補助／外地津貼　領取明細</div></div><div class="mon">'+slRoc(ym)+'</div></div>'
     +'<div class="info"><div><span>員工姓名：</span><b>'+slEsc(nameOf(u))+'</b>'+(x.nf?'<span class="tag" style="color:#8a6422">非整月</span>':'')+'</div><div><span>入帳日期：</span><b>'+slRocDate(x.dep)+'</b></div></div>'
     +'<h3><i style="background:#b3382c"></i>敬業獎金考核</h3>'
     +'<table><tr><th style="width:17%">考核大項</th><th>違規項目與扣額標準</th><th style="width:12%">次數／天數</th><th style="width:15%">小計</th><th style="width:19%">備註</th></tr>'
@@ -2789,9 +2791,9 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     +'<tr><td class="grp">二、工作態度<small>最高扣 600</small></td><td class="mut">業主投訴、現場清潔、制服防護</td><td class="c">'+n2+'</td><td class="c">'+cat2+'</td><td style="font-size:11.5px;color:#4a4333">'+slEsc(x.rB)+'</td></tr>'
     +'<tr><td class="grp">三、工具車輛<small>最高扣 400</small></td><td class="mut">工具歸位、車內整潔、遺失損壞</td><td class="c">'+n3+'</td><td class="c">'+cat3+'</td><td style="font-size:11.5px;color:#4a4333">'+slEsc(x.rC)+'</td></tr>'
     +'<tr class="tot"><td colspan="3" style="text-align:right">本月扣減總額</td><td class="c red">'+(c.tot>0?'-'+slN(c.tot)+' 元':'0 元')+'</td><td></td></tr></table>'
-    +'<h3><i style="background:#1f9d6e"></i>餐費補助</h3>'
-    +'<table><tr><th style="width:34%">項目</th><th>本月實發金額</th></tr><tr><td class="c" style="color:#14805a;font-weight:700">餐費補助</td><td class="c" style="font-size:16px;font-weight:700;color:#14805a">NT$ '+slN(c.meal)+' 元</td></tr></table>'
-    +'<div class="sum"><div class="box"><small>'+slEsc(bl)+'</small><b>'+slN(c.bonus)+'</b></div><div class="box"><small>餐費補助實發</small><b>'+slN(c.meal)+'</b></div><div class="box big"><small>當期應撥付總金額</small><b>NT$ '+slN(c.sum)+' 元</b></div></div>'
+    +'<h3><i style="background:#1f9d6e"></i>餐費補助與外地津貼</h3>'
+    +'<table><tr><th style="width:34%">項目</th><th>本月實發金額</th></tr><tr><td class="c" style="color:#14805a;font-weight:700">餐費補助</td><td class="c" style="font-size:16px;font-weight:700;color:#14805a">NT$ '+slN(c.meal)+' 元</td></tr><tr><td class="c" style="color:#14805a;font-weight:700">外地津貼<small style="display:block;font-weight:400;color:#6b6252">'+(c.allow>0?(c.allow%150===0?(c.allow/150)+' 天 × 150 元':'手動調整'):'本月無')+'</small></td><td class="c" style="font-size:16px;font-weight:700;color:#14805a">NT$ '+slN(c.allow)+' 元</td></tr></table>'
+    +'<div class="sum"><div class="box"><small>'+slEsc(bl)+'</small><b>'+slN(c.bonus)+'</b></div><div class="box"><small>餐費補助實發</small><b>'+slN(c.meal)+'</b></div><div class="box"><small>外地津貼實發</small><b>'+slN(c.allow)+'</b></div><div class="box big"><small>當期應撥付總金額</small><b>NT$ '+slN(c.sum)+' 元</b></div></div>'
     +(x.stat?'<div class="chk">☑ 法定假別確認：本月無扣除特別休假、生理假、婚喪產假、公傷假等法令假別。</div>':'<div class="chk">☐ 法定假別確認：本月無扣除特別休假、生理假、婚喪產假、公傷假等法令假別。</div>')
     +'<table class="sig"><tr><th></th><th>員工確認</th><th>直屬主管核准</th><th>財務覆核</th></tr><tr><th>簽名</th><td></td><td></td><td></td></tr><tr><th>日期</th><td class="date">年　月　日</td><td class="date">年　月　日</td><td class="date">年　月　日</td></tr></table>'
     +'<div class="foot"><span>晴硯營造　敬業獎金／餐費補助明細</span><span>'+slRoc(ym).replace('民國 ','')+'　'+slEsc(nameOf(u))+'</span></div></div>';
@@ -2843,6 +2845,13 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     f.appendChild(el('div','hint','遲到、事假、病假自動從系統帶入；下面是需要時才手動填的項目。'));
     var g1=el('div','row2');g1.appendChild(num('曠職（次）','awol'));
     var dl=el('label',null,'入帳日期'),di=el('input');di.type='date';di.value=x.dep;di.onchange=function(){if(di.value){slSave(ym,u,{dep:di.value});setTimeout(draw,0)}};dl.appendChild(di);g1.appendChild(dl);f.appendChild(g1);
+    (function(){var al=el('label',null,'外地津貼（空白＝依日曆自動算）'),ai=el('input');ai.type='number';ai.step='1';ai.inputMode='decimal';var raw=(S.slips[ym+'_'+u]||{}).allow;ai.value=(raw===undefined||raw===null)?'':raw;ai.placeholder='依日曆 '+slN(pyAway(ym,u));ai.onchange=function(){slSave(ym,u,{allow:ai.value===''?'':(Number(ai.value)||0)});setTimeout(draw,0)};al.appendChild(ai);f.appendChild(al);
+      var g=groupOf(u),pl=awayPlanDoc(ym),ad=awayDoc(ym),U=0,R=0,has=Object.keys(pl).length>0;
+      Object.keys(pl).forEach(function(x){if((pl[x]||[]).indexOf(g)>=0&&(ad[x]||[]).indexOf(g)<0&&!pyLeaveOn(u,x))U++});
+      if(has)Object.keys(ad).forEach(function(x){if((ad[x]||[]).indexOf(g)>=0&&(pl[x]||[]).indexOf(g)<0&&!pyLeaveOn(u,x))R++});
+      if(U){var h1=el('div','sub','外地日曆：還有 '+U+' 天已登記、尚未確認（不會算進津貼）');h1.style.cssText='background:#fff3c4;border-radius:6px;padding:4px 8px';f.appendChild(h1)}
+      if(R){var h2=el('div','sub','外地日曆：有 '+R+' 天沒登記卻被選了，請再確認');h2.style.cssText='background:#ffd9d9;border-radius:6px;padding:4px 8px';f.appendChild(h2)}
+    })();
     f.appendChild(chk('非整月（本月敬業獎金不發放）','nf'));
     f.appendChild(el('div','sub','二、工作態度（次）'));
     var g2=el('div','row3');g2.appendChild(num('業主投訴','cmp'));g2.appendChild(num('殘留垃圾','trash'));g2.appendChild(num('制服防護','uni'));f.appendChild(g2);
@@ -2868,7 +2877,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
   function renderSlip(force){
     if(!isAdmin||!$('m-slip'))return;
     var sg=slSig();if(!force&&sg===slLast)return;slLast=sg;
-    $('sl-title').textContent=slRoc(sl.ym);slFormFill();sgRender();renderPub('sl');
+    $('sl-title').textContent=slRoc(sl.ym);slFormFill();sgRender();renderPub('sl');renderAway(sl.ym);
     var ed=sl.edit&&S.lates[sl.edit]?sl.edit:null;if(sl.edit&&!ed)sl.edit=null;
     $('sl-add').textContent=ed?'儲存修改':'加入登記';$('sl-cancel').hidden=!ed;
     var ym=sl.ym,ids=membersFor(ym),box=$('sl-late');box.textContent='';
@@ -2889,18 +2898,18 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       box.appendChild(card);
     });
     if(!any)box.appendChild(el('p','empty',slRoc(ym)+'還沒有遲到或早退的登記。'));
-    var mm=slMeals(ym),lst=$('sl-list');lst.textContent='';var ts=0,tb=0,tm=0;
-    var wrap=el('div','stw'),tbl=el('table','stt'),h=el('tr');['姓名','遲到','敬業獎金','餐費','合計',''].forEach(function(x){h.appendChild(el('th',null,x))});tbl.appendChild(h);
+    var mm=slMeals(ym),lst=$('sl-list');lst.textContent='';var ts=0,tb=0,tm=0,ta2=0;
+    var wrap=el('div','stw'),tbl=el('table','stt'),h=el('tr');['姓名','遲到','敬業獎金','餐費','外地','合計',''].forEach(function(x){h.appendChild(el('th',null,x))});tbl.appendChild(h);
     ids.forEach(function(u,ix){
-      var c=slCalc(ym,u,mm);ts+=c.sum;tb+=c.bonus;tm+=c.meal;
+      var c=slCalc(ym,u,mm);ts+=c.sum;tb+=c.bonus;tm+=c.meal;ta2+=c.allow;
       var tr=el('tr'),nm=el('td',null,(ix+1)+' '+nameOf(u));
       var flag=c.x.nf?'（非整月）':c.awolOn?'（曠職）':'';if(flag){var f=el('div','hint',flag);f.style.margin='0';nm.appendChild(f)}
       tr.appendChild(nm);tr.appendChild(el('td',null,c.ls.count?c.ls.count+' 次／'+c.ls.min+' 分':'—'));
       var bt=el('td',null,slN(c.bonus));if(c.tot>0){var d=el('div','hint','扣 '+slN(c.tot));d.style.margin='0';bt.appendChild(d)}tr.appendChild(bt);
-      tr.appendChild(el('td',null,slN(c.meal)));var st=el('td',null,slN(c.sum));st.style.fontWeight='700';tr.appendChild(st);
+      tr.appendChild(el('td',null,slN(c.meal)));tr.appendChild(el('td',null,slN(c.allow)));var st=el('td',null,slN(c.sum));st.style.fontWeight='700';tr.appendChild(st);
       var bc=el('td'),b=el('button','sl-lnk','明細');b.type='button';b.onclick=function(){slOpen(u)};bc.appendChild(b);tr.appendChild(bc);tbl.appendChild(tr);
     });
-    var tt=el('tr','tot');['合計','',slN(tb),slN(tm),slN(ts),''].forEach(function(x){tt.appendChild(el('td',null,x))});tbl.appendChild(tt);
+    var tt=el('tr','tot');['合計','',slN(tb),slN(tm),slN(ta2),slN(ts),''].forEach(function(x){tt.appendChild(el('td',null,x))});tbl.appendChild(tt);
     wrap.appendChild(tbl);lst.appendChild(wrap);
     $('sl-total').textContent='本月合計應撥付：'+slN(ts)+' 元（'+ids.length+' 人）';
   }
@@ -2925,8 +2934,8 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     }).then(function(z){slSaveBlob(z,'伙食敬業獎金明細_'+ym+'.zip');toast('已下載')}).catch(fail).then(function(){b.disabled=false;b.textContent='全部下載圖片（ZIP）'});
   };
   $('sl-csv').onclick=function(){
-    var ym=sl.ym,mm=slMeals(ym),rows=[['姓名','月份','遲到早退次數','遲到早退分鐘','每分鐘薪水','遲到扣薪','事假天','病假天','曠職','非整月','敬業獎金扣減','敬業獎金實發','餐費補助','合計']];
-    membersFor(sl.ym).forEach(function(u){var c=slCalc(ym,u,mm);rows.push([nameOf(u),ym,c.ls.count,c.ls.min,c.ls.rate,c.ls.ded,c.pe.days,c.sk.days,c.x.awol,c.x.nf?'是':'',c.tot,c.bonus,c.meal,c.sum])});
+    var ym=sl.ym,mm=slMeals(ym),rows=[['姓名','月份','遲到早退次數','遲到早退分鐘','每分鐘薪水','遲到扣薪','事假天','病假天','曠職','非整月','敬業獎金扣減','敬業獎金實發','餐費補助','外地津貼','合計']];
+    membersFor(sl.ym).forEach(function(u){var c=slCalc(ym,u,mm);rows.push([nameOf(u),ym,c.ls.count,c.ls.min,c.ls.rate,c.ls.ded,c.pe.days,c.sk.days,c.x.awol,c.x.nf?'是':'',c.tot,c.bonus,c.meal,c.allow,c.sum])});
     var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n');
     slSaveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'獎金餐費彙整_'+ym+'.csv');
   };
@@ -2950,16 +2959,16 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     if(i>=0)a.splice(i,1);else a.push(g);
     if(a.length)days[date]=a;else delete days[date];
     var prev=S.slips['away_'+ym]||null,nd={ym:ym,days:days};
-    localApply('slips','away_'+ym,nd);renderPay(true);
-    return db.doc('slips/away_'+ym).set(nd).catch(function(e){localApply('slips','away_'+ym,prev);renderPay(true);fail(e)});
+    localApply('slips','away_'+ym,nd);renderSlip(true);
+    return db.doc('slips/away_'+ym).set(nd).catch(function(e){localApply('slips','away_'+ym,prev);renderSlip(true);fail(e)});
   }
   function awayConfirmAll(ym,g){
     var pl=awayPlanDoc(ym),days=JSON.parse(JSON.stringify(awayDoc(ym))),n=0;
     Object.keys(pl).forEach(function(d){if((pl[d]||[]).indexOf(g)>=0){var a=days[d]||[];if(a.indexOf(g)<0){a.push(g);days[d]=a;n++}}});
     if(!n){toast('沒有需要確認的日子');return Promise.resolve()}
     var prev=S.slips['away_'+ym]||null,nd={ym:ym,days:days};
-    localApply('slips','away_'+ym,nd);renderPay(true);
-    return db.doc('slips/away_'+ym).set(nd).then(function(){toast('已確認 '+n+' 天')}).catch(function(e){localApply('slips','away_'+ym,prev);renderPay(true);fail(e)});
+    localApply('slips','away_'+ym,nd);renderSlip(true);
+    return db.doc('slips/away_'+ym).set(nd).then(function(){toast('已確認 '+n+' 天')}).catch(function(e){localApply('slips','away_'+ym,prev);renderSlip(true);fail(e)});
   }
   function renderAway(ym){
     var box=$('py-away');if(!box)return;box.textContent='';
@@ -3036,13 +3045,13 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     dates.forEach(function(d){var h=Number(od[d])||0;hrs+=h;opay+=pyOtPay(hourly,h)});
     opay=Math.round(opay);hrs=Math.round(hrs*100)/100;
     var sk=slLeave(ym,u,'病假'),pe=slLeave(ym,u,'事假'),ls=slLateStat(ym,u);
-    var rf=pyResignF(ym,u),A=[['底薪',Math.round(pyNum(pay.base)*rf)],['基本技術加給',Math.round(pyNum(pay.skill1)*rf)],['進階技術加給',Math.round(pyNum(pay.skill2)*rf)],['指導加給',Math.round(pyNum(pay.lead)*rf)],['加班費',opay],['未休特別休假工資',dc.lpay],['未補休折發工資',dc.cpay],['外地津貼',dc.allow]];
+    var rf=pyResignF(ym,u),A=[['底薪',Math.round(pyNum(pay.base)*rf)],['基本技術加給',Math.round(pyNum(pay.skill1)*rf)],['進階技術加給',Math.round(pyNum(pay.skill2)*rf)],['指導加給',Math.round(pyNum(pay.lead)*rf)],['加班費',opay],['未休特休折算',dc.lpay+dc.cpay]];
     if(dc.addV)A.push([dc.addN,dc.addV]);
     var ia=insAt(u,ym),lab=dc.labM===''?ia.lab:dc.labM,hea=dc.heaM===''?ia.hea:dc.heaM;
     var B=[['勞保費',lab],['健保費',hea],['事假扣款',Math.round(day*pe.days)],['病假扣款',Math.round(day*0.5*sk.days)],['遲到早退',ls.ded]];
     if(dc.subV)B.push([dc.subN,dc.subV]);else B.push(['其他應扣',0]);
     var ta=0,tb=0;A.forEach(function(x){ta+=x[1]});B.forEach(function(x){tb+=x[1]});
-    return {rf:rf,A:A,B:B,ta:ta,tb:tb,net:ta-tb,base:base,hourly:hourly,hrs:hrs,opay:opay,dates:dates,od:od,leave:pyLeaveInfo(ym,u),dc:dc,dep:slDoc(ym,u).dep,noPay:base<=0};
+    return {rf:rf,A:A,B:B,ta:ta,tb:tb,net:ta-tb,base:base,hourly:hourly,hrs:hrs,opay:opay,dates:dates,od:od,leave:pyLeaveInfo(ym,u),dc:dc,allow:dc.allow,dep:slDoc(ym,u).dep,noPay:base<=0};
   }
   var PYCSS=[
     '.pyp{width:390px;padding:14px;background:#eef1ef;color:#1d1a14;font-family:"Noto Sans TC","Noto Sans CJK TC",sans-serif;box-sizing:border-box;line-height:1.4}',
@@ -3118,15 +3127,9 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       i.onchange=function(){var o={};o[key]=type==='number'?(i.value===''?'':Number(i.value)||0):i.value.trim();if(key==='dep'&&!i.value)return;slSave(ym,u,o);setTimeout(draw,0)};
       l.appendChild(i);return l;
     }
-    f.appendChild(el('div','hint','底薪、加給、加班費、請假扣款、遲到早退都自動計算；下面是每月需要時才填的項目。'));
-    var g1=el('div','row2');g1.appendChild(inp('外地津貼（空白＝依日曆自動算）','allow','number',d.allow||''));g1.appendChild(inp('入帳日期','dep','date',slDoc(ym,u).dep));f.appendChild(g1);
-    (function(){var g=groupOf(u),pl=awayPlanDoc(ym),ad=awayDoc(ym),U=0,R=0,has=Object.keys(pl).length>0;
-      Object.keys(pl).forEach(function(x){if((pl[x]||[]).indexOf(g)>=0&&(ad[x]||[]).indexOf(g)<0&&!pyLeaveOn(u,x))U++});
-      if(has)Object.keys(ad).forEach(function(x){if((ad[x]||[]).indexOf(g)>=0&&(pl[x]||[]).indexOf(g)<0&&!pyLeaveOn(u,x))R++});
-      if(U){var h1=el('div','sub','外地日曆：還有 '+U+' 天已登記、尚未確認（不會算進津貼）');h1.style.cssText='background:#fff3c4;border-radius:6px;padding:4px 8px';f.appendChild(h1)}
-      if(R){var h2=el('div','sub','外地日曆：有 '+R+' 天沒登記卻被選了，請再確認');h2.style.cssText='background:#ffd9d9;border-radius:6px;padding:4px 8px';f.appendChild(h2)}
-    })();
-    var g2=el('div','row2');g2.appendChild(inp('未休特別休假工資','lpay','number',d.lpay||''));g2.appendChild(inp('未補休折發工資','cpay','number',d.cpay||''));f.appendChild(g2);
+    f.appendChild(el('div','hint','底薪、加給、加班費、請假扣款、遲到早退都自動計算（外地津貼改列在「獎金明細」）；下面是每月需要時才填的項目。'));
+    var g1=el('div','row2');g1.appendChild(inp('入帳日期','dep','date',slDoc(ym,u).dep));f.appendChild(g1);
+    var g2=el('div','row2');g2.appendChild(inp('未休特休折算（空白＝依特休結算自動算）','lpay','number',d.lpay||''));if(d.cpay)g2.appendChild(inp('未補休折發（舊資料，可清空）','cpay','number',d.cpay));f.appendChild(g2);
     var g3=el('div','row2');g3.appendChild(inp('其他應發名稱','addN','text',d.addN==='其他應發'?'':d.addN,'例：專案獎金'));g3.appendChild(inp('其他應發金額','addV','number',d.addV||''));f.appendChild(g3);
     var g4=el('div','row2');g4.appendChild(inp('其他應扣名稱','subN','text',d.subN==='其他應扣'?'':d.subN,'例：福利金'));g4.appendChild(inp('其他應扣金額','subV','number',d.subV||''));f.appendChild(g4);
     f.appendChild(el('div','sub','勞健保（留空＝用師傅卡片的固定金額；入職不滿一個月時手動填本月實際金額）'));
@@ -3199,7 +3202,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     if(!isAdmin||!$('m-py'))return;
     var sg=pySig();if(!force&&sg===pyLast)return;pyLast=sg;
     var ym=py.ym,ids=membersFor(ym);
-    $('py-title').textContent=slRoc(ym);pyForm();renderAway(ym);renderOtCal(ym);renderPub('py');
+    $('py-title').textContent=slRoc(ym);pyForm();renderOtCal(ym);renderPub('py');
     var d=$('py-date');d.min=ym+'-01';d.max=pyMonthEnd(ym);if(!d.value||d.value.slice(0,7)!==ym)d.value=ym+'-01';pyLeaveMark();
     var lst=$('py-list');lst.textContent='';
     var wrap=el('div','stw'),tbl=el('table','stt'),h=el('tr');['姓名','應發','應扣','實領',''].forEach(function(x){h.appendChild(el('th',null,x))});tbl.appendChild(h);
@@ -3449,10 +3452,10 @@ function xlsxZip(files){
     try{var u8=xlsxPayBook(pyXlsxModel(py.ym));slSaveBlob(new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'薪資表_'+py.ym+'.xlsx');toast('已下載 '+py.ym+' 薪資表')}catch(e){fail(e)}
   };
   $('py-csv').onclick=function(){
-    var ym=py.ym,rows=[['姓名','月份','底薪','基本技術加給','進階技術加給','指導加給','加班時數','加班費','未休特休工資','未補休折發','外地津貼','其他應發','應發合計','勞保費','健保費','事假扣款','病假扣款','遲到早退','其他應扣','應扣合計','實領合計']];
+    var ym=py.ym,rows=[['姓名','月份','底薪','基本技術加給','進階技術加給','指導加給','加班時數','加班費','未休特休折算','其他應發','應發合計','勞保費','健保費','事假扣款','病假扣款','遲到早退','其他應扣','應扣合計','實領合計']];
     membersFor(py.ym).forEach(function(u){var c=pyCalc(ym,u),a={};c.A.forEach(function(x){a[x[0]]=x[1]});var b={};c.B.forEach(function(x){b[x[0]]=x[1]});
       var oa=c.dc.addV||0,ob=c.dc.subV||0;
-      rows.push([nameOf(u),ym,a['底薪'],a['基本技術加給'],a['進階技術加給'],a['指導加給'],c.hrs,c.opay,a['未休特別休假工資'],a['未補休折發工資'],a['外地津貼'],oa,c.ta,b['勞保費'],b['健保費'],b['事假扣款'],b['病假扣款'],b['遲到早退'],ob,c.tb,c.net])});
+      rows.push([nameOf(u),ym,a['底薪'],a['基本技術加給'],a['進階技術加給'],a['指導加給'],c.hrs,c.opay,a['未休特休折算'],oa,c.ta,b['勞保費'],b['健保費'],b['事假扣款'],b['病假扣款'],b['遲到早退'],ob,c.tb,c.net])});
     var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n');
     slSaveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'薪資彙整_'+ym+'.csv');
   };
