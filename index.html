@@ -156,6 +156,8 @@ details.sec>.card,details.sec>div.card{border:0;padding:0 0 14px;background:tran
 .pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .pill.quick{background:transparent;color:var(--accent);border-color:var(--accent);font-size:13px;min-height:34px}
 .sg-pop{position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:240px;overflow:auto;margin-top:4px}
+.item.sortable{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.item.dragging{position:relative;z-index:20;background:var(--surface);box-shadow:0 10px 28px rgba(0,0,0,.28);border-radius:12px}
 .sg-it{display:block;width:100%;text-align:left;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);cursor:pointer}
 .sg-it:last-child{border-bottom:0}.sg-it.new{color:var(--accent);font-weight:600}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
@@ -521,7 +523,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         <form class="card" id="site-form">
           <label>案場名稱<input id="site-name" required autocomplete="off" placeholder="例：中清路新建案 3F"></label>
           <button class="btn" type="submit">新增</button>
-          <p class="hint">師傅打卡或申請加班時，輸入案場名稱會自動跳出這份清單可選；清單裡沒有的，師傅可以直接新增，會標示「待確認」，你再統一改名。清單由上到下就是師傅看到的順序，新案場排上面、舊案場用 ▼ 或「置底」往下移。</p>
+          <p class="hint">師傅打卡或申請加班時，輸入案場名稱會自動跳出這份清單可選；清單裡沒有的，師傅可以直接新增，會標示「待確認」，你再統一改名。清單由上到下就是師傅看到的順序：新案場排上面，舊案場用手指「長按」住往下拖，放開就存好。</p>
         </form>
         <h2>目前的案場</h2>
         <div class="card" id="site-list"></div>
@@ -1178,7 +1180,55 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     else ps.push(db.collection('sites').doc(x.id).update({name:nv,pending:false}));
     return Promise.all(ps).then(function(){toast((other?'已合併到既有案場「'+nv+'」':'已改名')+(cascade?'，過去的紀錄一併更新':'，過去的紀錄維持原樣'))}).catch(fail);
   }
+  function attachDrag(it,c){
+    var tm=0,sx=0,sy=0,on=false,off=0,lastY=0,iv=0,mdown=false;
+    function blocked(t){return t&&t.closest&&t.closest('button,input,label,a')}
+    function start(x,y,tg){if(blocked(tg))return false;sx=x;sy=y;lastY=y;clearTimeout(tm);tm=setTimeout(activate,380);return true}
+    function activate(){
+      on=true;window.__sdrag=true;
+      var r=it.getBoundingClientRect();off=lastY-r.top;
+      it.classList.add('dragging');
+      if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
+      iv=setInterval(function(){if(lastY<90)window.scrollBy(0,-10);else if(lastY>innerHeight-130)window.scrollBy(0,10);place()},16);
+      place();
+    }
+    function place(){
+      it.style.transform='none';
+      var nat=it.getBoundingClientRect().top,want=lastY-off;
+      it.style.transform='translateY('+(want-nat)+'px)';
+      var r=it.getBoundingClientRect(),mid=r.top+r.height/2;
+      var p=it.previousElementSibling;
+      if(p&&p.classList.contains('sortable')){var pr=p.getBoundingClientRect();if(mid<pr.top+pr.height/2){c.insertBefore(it,p);return place()}}
+      var n=it.nextElementSibling;
+      if(n&&n.classList.contains('sortable')){var nr=n.getBoundingClientRect();if(mid>nr.top+nr.height/2){c.insertBefore(n,it);return place()}}
+    }
+    function move(x,y,ev){
+      lastY=y;
+      if(!on){if(Math.abs(x-sx)>10||Math.abs(y-sy)>10)clearTimeout(tm);return}
+      if(ev&&ev.cancelable)ev.preventDefault();
+      place();
+    }
+    function end(){
+      clearTimeout(tm);
+      if(!on)return;
+      on=false;clearInterval(iv);it.classList.remove('dragging');it.style.transform='';
+      var ids=[].slice.call(c.querySelectorAll('.sortable')).map(function(e){return e.dataset.id});
+      var ps=[];ids.forEach(function(id,k){var d=S.sites[id];if(!d||d.order!==k)ps.push(db.collection('sites').doc(id).update({order:k}))});
+      setTimeout(function(){window.__sdrag=false;sigs.sa='';renderSitesAdmin()},500);
+      Promise.all(ps).catch(fail);
+    }
+    it.addEventListener('touchstart',function(e){var q=e.touches[0];start(q.clientX,q.clientY,e.target)},{passive:true});
+    it.addEventListener('touchmove',function(e){var q=e.touches[0];move(q.clientX,q.clientY,e)},{passive:false});
+    it.addEventListener('touchend',end);it.addEventListener('touchcancel',end);
+    it.addEventListener('contextmenu',function(e){if(on||tm)e.preventDefault()});
+    it.addEventListener('mousedown',function(e){if(e.button!==0)return;if(!start(e.clientX,e.clientY,e.target))return;mdown=true;
+      function mm(ev){move(ev.clientX,ev.clientY,ev)}
+      function mu(){document.removeEventListener('mousemove',mm);document.removeEventListener('mouseup',mu);mdown=false;end()}
+      document.addEventListener('mousemove',mm);document.addEventListener('mouseup',mu);
+    });
+  }
   function renderSitesAdmin(){
+    if(window.__sdrag)return;
     var cnt={};
     Object.keys(S.reports).forEach(function(id){var s=S.reports[id].site;if(s)cnt[s]=(cnt[s]||0)+1});
     Object.keys(S.ot).forEach(function(id){var s=S.ot[id].site;if(s)cnt[s]=(cnt[s]||0)+1});
@@ -1210,16 +1260,10 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         row.appendChild(inp);row.appendChild(cl);row.appendChild(ok);row.appendChild(no);inp.focus();
       };
       row.appendChild(rn);
-      if(!x.pending){var ix=npi[x.id];
-        [['▲',ix-1,'往上移'],['▼',ix+1,'往下移'],['置頂',0,'移到最上面'],['置底',np.length-1,'移到最下面']].forEach(function(q){
-          var mb=el('button','btn ghost small',q[0]);mb.type='button';mb.setAttribute('aria-label',q[2]+' '+x.name);
-          if(q[1]===ix||q[1]<0||q[1]>np.length-1)mb.disabled=true;
-          mb.onclick=function(){moveSite(ix,q[1])};row.appendChild(mb);
-        });
-      }
       if(x.pending){var cf=el('button','btn ghost small','確認沒問題');cf.type='button';cf.onclick=function(){db.collection('sites').doc(x.id).update({pending:false}).catch(fail)};row.appendChild(cf)}
       row.appendChild(trashBtn(function(){db.collection('sites').doc(x.id).delete().then(function(){toast('已刪除案場，過去的紀錄不受影響')}).catch(fail)},'刪除案場 '+x.name));
       it.appendChild(row);c.appendChild(it);
+      if(!x.pending){it.classList.add('sortable');it.dataset.id=x.id;attachDrag(it,c)}
     });
   }
   function renderSites(){
