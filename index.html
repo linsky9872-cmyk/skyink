@@ -2315,15 +2315,84 @@ if(!hp||!h.hireDate||!hasPay){var wn=el('div','chips');if(!hp)wn.appendChild(el(
         var ps=bl?bl.periods:[],adjMap=Object.assign({},h.adj||{}),cashMap=Object.assign({},h.cash||{}),sel=0,ai=el('input'),ci=el('input');
         ps.forEach(function(p,i){if(p.cur)sel=i});
         if(ps.length){
-          var l3=el('label',null,'手動調整特休（小時，可為負）— 選擇區間'),ps2=el('select');
+          var ps2=el('select');
           ps.forEach(function(p,i){var o=el('option',null,fp(p.start)+' ~ '+fp(p.end)+(p.cur?'（當期）':p.future?'（未開始）':''));o.value=String(i);ps2.appendChild(o)});
-          ps2.value=String(sel);ai.type='number';ai.step='0.5';ai.value=Number(adjMap[akey(ps[sel].start)])||0;
-          ci.type='number';ci.min='0';ci.step='0.5';ci.value=Number(cashMap[akey(ps[sel].start)])||0;
-          ps2.onchange=function(){adjMap[akey(ps[sel].start)]=Number(ai.value)||0;cashMap[akey(ps[sel].start)]=Math.max(0,Number(ci.value)||0);sel=Number(ps2.value);ai.value=Number(adjMap[akey(ps[sel].start)])||0;ci.value=Number(cashMap[akey(ps[sel].start)])||0};
-          l3.appendChild(ps2);l3.appendChild(ai);secL.appendChild(l3);
-          var lc=el('label',null,'這個區間結束時，不遞延、直接換薪的特休（小時）');lc.appendChild(ci);secL.appendChild(lc);secL.appendChild(el('p','hint','舊特休（上一期遞延來的）如果期末沒休完，系統會自動算成要換薪；這裡是額外指定「新特休裡這幾小時也不留到下一年，直接換薪」。填完請按下方「儲存」。'));
+          ps2.value=String(sel);
+          ai.type='number';ai.step='0.5';ci.type='number';ci.min='0';ci.step='0.5';
+          ai.value=Number(adjMap[akey(ps[sel].start)])||0;ci.value=Number(cashMap[akey(ps[sel].start)])||0;
+          var pkL=el('label',null,'特休時間軸 — 選擇區間');pkL.appendChild(ps2);secL.appendChild(pkL);
+          var tlBox=el('div');secL.appendChild(tlBox);
+          var drawTL=function(){try{drawTL0()}catch(e){tlBox.textContent='時間軸顯示失敗：'+(e&&e.message)}};
+          var drawTL0=function(){
+            tlBox.textContent='';
+            var p=ps[sel],adjL=Number(ai.value)||0,total=p.own+adjL+p.carryIn,remNew=Math.max(0,p.own+adjL-(p.used-p.fromCarry)),remOld=p.oldLeft,rate=Math.round(slSalary(u)/240);
+            var cashIn=Math.max(0,Number(ci.value)||0),mode=cashIn<=0?'defer':(cashIn>=remNew?'all':'part'),cashH=Math.min(cashIn,remNew);
+            var money=function(h){return 'NT$ '+slN(Math.round(h*rate))};
+            var ym=p.end.slice(0,7).replace('-','/');
+            var wrap=el('div');wrap.style.cssText='position:relative;padding-left:26px;margin:12px 0 4px';
+            var ln=el('div');ln.style.cssText='position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--line)';wrap.appendChild(ln);
+            function node(kind,lab,color){
+              var n=el('div');n.style.cssText='position:relative;margin-bottom:16px';
+              var d=el('div'),bc=kind==='now'?'var(--ok)':kind==='start'?'var(--accent)':'var(--muted)',bg=(kind==='now'||kind==='start')?bc:'var(--surface)';
+              d.style.cssText='position:absolute;left:-26px;top:3px;width:16px;height:16px;border-radius:50%;background:'+bg+';border:2px '+(kind==='next'?'dashed ':'solid ')+bc;n.appendChild(d);
+              var l=el('div','sub',lab);if(color)l.style.color=color;n.appendChild(l);wrap.appendChild(n);return n;
+            }
+            function ln1(n,txt,color,small){var d=el('div',null,txt);d.style.cssText='font-size:'+(small?'12':'14')+'px;margin-top:3px'+(color?';color:'+color:(small?';color:var(--muted)':''));n.appendChild(d);return d}
+            if(sel>0){var n1=node('mid',fp(addDays(p.start,-1))+'　上期結束');ln1(n1,p.carryIn>0?('沒休完的 '+fh(p.carryIn/8)+' 天，遞延到本期'):'沒有遞延過來的特休')}
+            var n2=node('start',fp(p.start)+'　本期開始');
+            ln1(n2,'本期 '+fh((p.own+adjL)/8)+' 天'+(p.carryIn>0?' ＋ 遞延 '+fh(p.carryIn/8)+' 天':'')+' ＝ 共可休 '+fh(total/8)+' 天'+(adjL?'（含手動調整 '+(adjL>0?'+':'')+fh(adjL)+' 小時）':''));
+            var sq=el('div');sq.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-top:8px';
+            var cnt=Math.min(60,Math.max(0,Math.ceil(total/8)));
+            for(var i=0;i<cnt;i++){var b=el('span');var old=(i+0.5)<=p.carryIn/8,used=(i+0.5)<=p.used/8;
+              b.style.cssText='width:18px;height:18px;border-radius:3px;border:1px solid '+(old?'var(--amber)':'var(--ok)')+';background:'+(old?'var(--amber-tint)':'var(--ok-tint)')+(used?';opacity:.45':'');sq.appendChild(b)}
+            n2.appendChild(sq);ln1(n2,'黃＝上期遞延　綠＝本期　淡色＝已休（先扣遞延的）',null,true);
+            if(!p.future){
+              var n3=node('now',p.cur?('今天 '+fp(T)+'　目前'):'本期結果',p.cur?'var(--ok)':null);
+              ln1(n3,'已休 '+fh(p.used/8)+' 天，還剩 '+fh((total-p.used)/8)+' 天'+(p.pend?'（待審 '+fh(p.pend/8)+' 天）':''));
+              if(p.carryIn>0)ln1(n3,remOld>0?(p.cur?('遞延的還剩 '+fh(remOld/8)+' 天，須在 '+fp(p.end)+' 前休完，逾期換薪'):('遞延的有 '+fh(remOld/8)+' 天沒休完，已換薪')):'遞延過來的已休完，不會被換薪',remOld>0?'var(--amber)':null,true);
+            }
+            var n4=node('mid',fp(p.end)+'　本期結束'+((!p.cur&&!p.future)?'（已結束）':''));
+            var bx=el('div','card');bx.style.cssText='margin:6px 0 0;padding:10px 12px';
+            if(p.carryIn>0){var d1=el('div',null,remOld>0?('遞延過來的：還剩 '+fh(remOld/8)+' 天 → 期末自動換薪（約 '+money(remOld)+'）'):'遞延過來的：都休完了');d1.style.cssText='font-size:13px;margin-bottom:8px'+(remOld>0?';color:var(--bad)':'');bx.appendChild(d1)}
+            if(remNew<=0){var d0=el('div',null,'本期的特休已經沒有剩下的，不需要處理。');d0.style.cssText='font-size:13px;color:var(--muted)';bx.appendChild(d0)}
+            else{
+              var q=el('div',null,'本期的剩下 '+fh(remNew/8)+' 天，怎麼處理？');q.style.cssText='font-size:13px;font-weight:600;margin-bottom:6px';bx.appendChild(q);
+              var nm='cashmode_'+u+'_'+sel;
+              function opt(m,title,sub){
+                var l=el('label');l.style.cssText='display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid '+(mode===m?'var(--accent)':'var(--line)')+';border-radius:10px;margin-bottom:8px;cursor:pointer'+(mode===m?';background:var(--accent-tint)':'');
+                var r=document.createElement('input');r.type='radio';r.name=nm;r.checked=mode===m;r.style.cssText='margin-top:3px;width:auto;flex:none';
+                r.onchange=function(){if(m==='defer')ci.value=0;else if(m==='all')ci.value=9999;else ci.value=Math.max(1,Math.min(8,remNew-1));drawTL()};
+                var s=el('div');var tt=el('div',null,title);tt.style.fontSize='14px';s.appendChild(tt);if(sub){var ss=el('div',null,sub);ss.style.cssText='font-size:12px;color:var(--muted)';s.appendChild(ss)}
+                l.appendChild(r);l.appendChild(s);bx.appendChild(l);return s;
+              }
+              opt('defer','全部遞延（預設）','剩的 '+fh(remNew/8)+' 天都留到下期，薪資不變');
+              var ps_=opt('part','一部分換薪',mode==='part'?'':'其餘遞延到下期');
+              if(mode==='part'){
+                var row=el('div');row.style.cssText='display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)';
+                row.appendChild(document.createTextNode('換薪'));var di=el('input');di.type='number';di.min='0.5';di.step='0.5';di.inputMode='decimal';di.value=fh(cashH/8);di.style.cssText='width:80px';
+                di.onchange=function(){var v=Math.max(0,Number(di.value)||0)*8;ci.value=Math.min(v,remNew);drawTL()};
+                row.appendChild(di);row.appendChild(document.createTextNode('天，其餘 '+fh((remNew-cashH)/8)+' 天遞延'));ps_.appendChild(row);
+              }
+              opt('all','全部換薪','剩的全部換成薪水，沒有遞延（之後再請假，剩的天數會自動跟著少）');
+            }
+            var sm=el('div');sm.style.cssText='background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:4px;font-size:13px;color:var(--muted);line-height:1.6';
+            var tot=cashH+(p.carryIn>0?remOld:0);
+            sm.textContent=tot>0?('期末共換薪 '+fh(tot/8)+' 天（'+fh(tot)+' 小時），約 '+money(tot)+'，會加進 '+ym+' 薪資的「未休特休折算」。'):('期末不換薪，薪資不變。');
+            bx.appendChild(sm);n4.appendChild(bx);
+            var n5=node('next',fp(addDays(p.end,1))+'　下期開始');
+            ln1(n5,'下期新特休 ＋ 遞延來的 '+fh((remNew-cashH)/8)+' 天（只能放到下期結束）');
+            tlBox.appendChild(wrap);
+            var dtl=el('details');dtl.style.marginTop='6px';var sy=el('summary',null,'特殊情況：手動加減這期特休時數');sy.style.cssText='font-size:13px;color:var(--muted);cursor:pointer';dtl.appendChild(sy);
+            var al=el('label',null,'加減小時（多給填正數，扣掉填負數）');al.appendChild(ai);dtl.appendChild(al);if(adjL)dtl.open=true;
+            tlBox.appendChild(dtl);
+            tlBox.appendChild(el('p','hint','填完請按下方「儲存」。'));
+          };
+          ai.onchange=function(){drawTL()};
+          ps2.onchange=function(){adjMap[akey(ps[sel].start)]=Number(ai.value)||0;cashMap[akey(ps[sel].start)]=Math.max(0,Number(ci.value)||0);sel=Number(ps2.value);ai.value=Number(adjMap[akey(ps[sel].start)])||0;ci.value=Number(cashMap[akey(ps[sel].start)])||0;drawTL()};
+          drawTL();
         }
-        var dt=el('div');renderPeriods(dt,bl?bl.periods:null);secL.appendChild(dt);
+        var dt=el('div');renderPeriods(dt,bl?bl.periods:null);
+        var dtd=el('details');dtd.style.marginTop='10px';var dts=el('summary',null,'各期明細（文字版）');dts.style.cssText='font-size:13px;color:var(--muted);cursor:pointer';dtd.appendChild(dts);dtd.appendChild(dt);secL.appendChild(dtd);
         var pdt=el('div');
         var pay=S.pay[u]||{},pin_={},pg=el('div','row2');pg.style.marginTop='8px';
         PAY_KEYS.forEach(function(k){var lb=el('label',null,k[1]+'（月）'),ii=el('input');ii.type='number';ii.min='0';ii.step='1';ii.inputMode='numeric';ii.value=pay[k[0]]!=null&&pay[k[0]]!==''?pay[k[0]]:'';pin_[k[0]]=ii;lb.appendChild(ii);pg.appendChild(lb)});
