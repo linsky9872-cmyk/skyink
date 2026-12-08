@@ -3075,7 +3075,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     var sp=c.leave.sp,lvRows=c.leave.rows,have={};lvRows.forEach(function(r){have[r.t]=1});
     var lv=lvRows.map(function(r){return '<span>'+slEsc(r.t)+'：</span>'+r.dates.map(function(d){return slMdw(d,r.w)}).join('、')+'（'+slD(r.days)+' 天）'}).join('<br>');
     ['事假','病假','喪假'].forEach(function(t){if(!have[t])lv+=(lv?'<br>':'')+'<span>'+t+'：</span>無'});
-    var spH=sp?'<div class="kv"><div>今年可休<b>'+slD(sp.total)+' 日</b></div><div>今年已休<b>'+slD(sp.used)+' 日</b></div><div>遞延特休<b>'+slD(sp.carry)+' 日</b></div><div>今年未休<b>'+slD(sp.remain)+' 日</b></div></div><div class="lv" style="margin-top:10px"><span>特休期間：</span>'+slEsc(sp.label)+'<br><span>已請特休日：</span>'+(sp.dates.length?sp.dates.map(pyMd).join('、'):'無')+'</div>':'<div class="lv">尚無特休資料（未滿六個月或未填到職日）</div>';
+    var spH=sp?'<div class="kv" style="grid-template-columns:repeat(3,1fr)"><div>共可休<b>'+slD(sp.total)+' 日</b></div><div>已休<b>'+slD(sp.used)+' 日</b></div><div>還剩<b>'+slD(sp.remain)+' 日</b></div></div>'+(sp.carry>0?'<div class="lv" style="margin-top:8px;font-size:12px"><span>共可休 '+slD(sp.total)+' 日，已包含上期遞延的 '+slD(sp.carry)+' 日</span></div>':'')+'<div class="lv" style="margin-top:10px"><span>特休期間：</span>'+slEsc(sp.label)+'<br><span>已請特休日：</span>'+(sp.dates.length?sp.dates.map(pyMd).join('、'):'無')+'</div>':'<div class="lv">尚無特休資料（未滿六個月或未填到職日）</div>';
     return '<div class="pyp"><style>'+PYCSS+'</style>'
     +'<div class="c hd"><div class="co">晴硯營造有限公司</div><div class="t">薪資暨加班工時明細</div><div class="m">'+slRoc(ym)+'</div>'
     +'<div class="who"><div>員工姓名　<b>'+slEsc(nameOf(u))+'</b></div><div>入帳日期　<b>'+slRocDate(c.dep).replace(/ /g,'').replace('年','/').replace('月','/').replace('日','')+'</b></div></div></div>'
