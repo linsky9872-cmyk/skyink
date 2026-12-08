@@ -155,6 +155,9 @@ details.sec>.card,details.sec>div.card{border:0;padding:0 0 14px;background:tran
 .pill{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:6px 13px;font-size:14px;cursor:pointer;min-height:38px}
 .pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .pill.quick{background:transparent;color:var(--accent);border-color:var(--accent);font-size:13px;min-height:34px}
+.sg-pop{position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:240px;overflow:auto;margin-top:4px}
+.sg-it{display:block;width:100%;text-align:left;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);cursor:pointer}
+.sg-it:last-child{border-bottom:0}.sg-it.new{color:var(--accent);font-weight:600}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block;cursor:pointer;background:var(--line)}
 .th{position:relative}
@@ -374,7 +377,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     </div>
     <form class="compose card" id="rep-form">
       <h2 class="composeh" style="margin:0">到場打卡</h2>
-      <div class="lbl">案場（沒有你要的？選「＋ 新增案場」直接輸入）<div id="rep-site-box"></div></div>
+      <div class="lbl">案場（輸入名稱會自動列出已有案場；沒有就直接打新的）<div id="rep-site-box"></div></div>
       <datalist id="sites"></datalist>
       <div class="lbl">一起到場的人（同組一人統一打卡即可）<div id="rep-crew"></div></div>
       <label>到場時間（忘記打卡可直接改）<input id="rep-start" type="time" required></label>
@@ -518,7 +521,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         <form class="card" id="site-form">
           <label>案場名稱<input id="site-name" required autocomplete="off" placeholder="例：中清路新建案 3F"></label>
           <button class="btn" type="submit">新增</button>
-          <p class="hint">師傅打卡或申請加班時從這份清單選；清單裡沒有的案場，師傅可以自己新增，會標示「待確認」，你再統一改名。</p>
+          <p class="hint">師傅打卡或申請加班時，輸入案場名稱會自動跳出這份清單可選；清單裡沒有的，師傅可以直接新增，會標示「待確認」，你再統一改名。清單由上到下就是師傅看到的順序，新案場排上面、舊案場用 ▼ 或「置底」往下移。</p>
         </form>
         <h2>目前的案場</h2>
         <div class="card" id="site-list"></div>
@@ -1100,34 +1103,40 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var m=S.members[uid];
     $('who').textContent=isAdmin?'主管視角':(m?(m.name+' · '+GL[m.group]):'尚未選擇身分');
   }
-  function siteNames(){
-    return Object.keys(S.sites).map(function(id){return S.sites[id]&&S.sites[id].name}).filter(Boolean)
-      .sort(function(a,b){return a.localeCompare(b,'zh-Hant')});
+  function siteRank(d){return typeof d.order==='number'?d.order:-1e9}
+  function siteDocs(){
+    return Object.keys(S.sites).map(function(id){var d=S.sites[id]||{};return {id:id,name:d.name,order:d.order,pending:!!d.pending,by:d.by,at:d.at||''}}).filter(function(x){return x.name})
+      .sort(function(a,b){var x=siteRank(a),y=siteRank(b);if(x!==y)return x-y;return (b.at>a.at?1:b.at<a.at?-1:0)||a.name.localeCompare(b.name,'zh-Hant')});
+  }
+  function siteNames(){return siteDocs().map(function(x){return x.name})}
+  function moveSite(i,to){
+    var list=siteDocs().filter(function(x){return !x.pending});
+    if(to<0)to=0;if(to>list.length-1)to=list.length-1;if(i===to)return;
+    var m=list.splice(i,1)[0];list.splice(to,0,m);
+    var ps=[];list.forEach(function(x,k){if(x.order!==k)ps.push(db.collection('sites').doc(x.id).update({order:k}))});
+    Promise.all(ps).catch(fail);
   }
   /* 案場欄位：有案場清單就用選單（最後一項可新增），沒有就直接輸入 */
   function nowHM(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())}
   function mkSite(box,initial){
-    var sel=el('select'),inp=el('input'),sig='';
-    inp.autocomplete='off';inp.placeholder='輸入新案場名稱（主管之後會統一整理）';inp.setAttribute('list','sites');inp.value=initial||'';
-    sel.hidden=true;box.appendChild(sel);box.appendChild(inp);
-    function adding(){return sel.hidden||sel.value==='__new__'}
-    function get(){return (adding()?inp.value:sel.value).trim()}
-    function sync(){inp.hidden=!adding()}
-    sel.onchange=function(){sync();if(sel.value==='__new__')inp.focus()};
-    function refresh(){
-      var names=siteNames(),v=get(),s=JSON.stringify(names);
-      if(!names.length){sel.hidden=true;inp.hidden=false;sig=s;return}
-      if(sig===s&&!sel.hidden)return;
-      var wasNew=!sel.hidden&&sel.value==='__new__';
-      sig=s;sel.textContent='';
-      var ph=el('option',null,'選擇案場');ph.value='';sel.appendChild(ph);
-      var list=names.slice();if(v&&!wasNew&&list.indexOf(v)<0)list.push(v);
-      list.forEach(function(n){var o=el('option',null,n);o.value=n;sel.appendChild(o)});
-      var nw=el('option',null,'＋ 新增案場…');nw.value='__new__';sel.appendChild(nw);
-      sel.value=wasNew?'__new__':v;sel.hidden=false;sync();
+    var inp=el('input'),pop=el('div','sg-pop');
+    inp.autocomplete='off';inp.placeholder='輸入案場名稱，會自動列出已有案場';inp.value=initial||'';
+    box.style.position='relative';pop.hidden=true;box.appendChild(inp);box.appendChild(pop);
+    pop.onmousedown=function(e){e.preventDefault()};
+    function get(){return inp.value.trim()}
+    function pick(n){inp.value=n;pop.hidden=true}
+    function show(){
+      var q=inp.value.trim(),ql=q.toLowerCase(),names=siteNames();
+      var hit=names.filter(function(n){return !ql||n.toLowerCase().indexOf(ql)>=0}).slice(0,40);
+      pop.textContent='';
+      hit.forEach(function(n){var bt=el('button','sg-it',n);bt.type='button';bt.onclick=function(){pick(n)};pop.appendChild(bt)});
+      if(q&&names.indexOf(q)<0){var nb=el('button','sg-it new','＋ 新增案場「'+q+'」');nb.type='button';nb.onclick=function(){pop.hidden=true};pop.appendChild(nb)}
+      pop.hidden=!pop.childNodes.length;
     }
-    function set(v){if(sel.hidden){inp.value=v}else{sel.value=v;if(sel.value!==v)sel.value='';inp.value='';sync()}}
-    refresh();
+    inp.addEventListener('focus',show);inp.addEventListener('input',show);
+    inp.addEventListener('blur',function(){setTimeout(function(){pop.hidden=true},150)});
+    function set(v){inp.value=v||'';pop.hidden=true}
+    function refresh(){if(!pop.hidden)show()}
     return {get:get,set:set,refresh:refresh};
   }
   /* 師傅輸入了清單裡沒有的案場：自動納入，標示待主管確認 */
@@ -1173,8 +1182,10 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var cnt={};
     Object.keys(S.reports).forEach(function(id){var s=S.reports[id].site;if(s)cnt[s]=(cnt[s]||0)+1});
     Object.keys(S.ot).forEach(function(id){var s=S.ot[id].site;if(s)cnt[s]=(cnt[s]||0)+1});
-    var arr=Object.keys(S.sites).map(function(id){var d=S.sites[id]||{};return {id:id,name:d.name,pending:!!d.pending,by:d.by}}).filter(function(x){return x.name})
-      .sort(function(a,b){return (b.pending-a.pending)||a.name.localeCompare(b.name,'zh-Hant')});
+    var arr=Object.keys(S.sites).map(function(id){var d=S.sites[id]||{};return {id:id,name:d.name,pending:!!d.pending,by:d.by,order:d.order}}).filter(function(x){return x.name});
+    var ord=siteDocs();var pos={};ord.forEach(function(x,k){pos[x.id]=k});
+    arr.sort(function(a,b){return (b.pending-a.pending)||(pos[a.id]-pos[b.id])});
+    var np=ord.filter(function(x){return !x.pending}),npi={};np.forEach(function(x,k){npi[x.id]=k});
     var sig=JSON.stringify([arr,cnt,S.members]);if(sigs.sa===sig)return;sigs.sa=sig;
     var c=$('site-list');c.textContent='';
     if(!arr.length){c.appendChild(el('p','empty','還沒有案場。你新增或師傅打卡時輸入的案場都會出現在這裡。'));return}
@@ -1199,6 +1210,13 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         row.appendChild(inp);row.appendChild(cl);row.appendChild(ok);row.appendChild(no);inp.focus();
       };
       row.appendChild(rn);
+      if(!x.pending){var ix=npi[x.id];
+        [['▲',ix-1,'往上移'],['▼',ix+1,'往下移'],['置頂',0,'移到最上面'],['置底',np.length-1,'移到最下面']].forEach(function(q){
+          var mb=el('button','btn ghost small',q[0]);mb.type='button';mb.setAttribute('aria-label',q[2]+' '+x.name);
+          if(q[1]===ix||q[1]<0||q[1]>np.length-1)mb.disabled=true;
+          mb.onclick=function(){moveSite(ix,q[1])};row.appendChild(mb);
+        });
+      }
       if(x.pending){var cf=el('button','btn ghost small','確認沒問題');cf.type='button';cf.onclick=function(){db.collection('sites').doc(x.id).update({pending:false}).catch(fail)};row.appendChild(cf)}
       row.appendChild(trashBtn(function(){db.collection('sites').doc(x.id).delete().then(function(){toast('已刪除案場，過去的紀錄不受影響')}).catch(fail)},'刪除案場 '+x.name));
       it.appendChild(row);c.appendChild(it);
@@ -4221,7 +4239,7 @@ function xlsxZip(files){
     ev.preventDefault();if(!db)return;
     var nm=$('site-name').value.trim();if(!nm)return;
     if(siteNames().indexOf(nm)>=0){toast('這個案場已經在清單裡');return}
-    db.collection('sites').add({name:nm,pending:false,at:new Date().toISOString()}).then(function(){$('site-name').value='';toast('已新增案場')}).catch(fail);
+    siteDocs().filter(function(x){return !x.pending}).forEach(function(x,k){if(x.order!==k+1)db.collection('sites').doc(x.id).update({order:k+1}).catch(function(){})});db.collection('sites').add({name:nm,pending:false,order:0,at:new Date().toISOString()}).then(function(){$('site-name').value='';toast('已新增案場')}).catch(fail);
   };
   $('std-save').onclick=function(){
     var v=$('std-end').value;if(!v||!db)return;
