@@ -2195,15 +2195,7 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
         var hd=el('div','ln');hd.appendChild(el('b',null,g.type+'　'+fh(g.h)+' 小時（'+fh(g.h/8)+' 天）'));blk.appendChild(hd);
         g.items.forEach(function(l){
           var row=el('div','ln');row.style.display='flex';row.style.justifyContent='space-between';row.style.alignItems='center';row.style.gap='8px';
-          row.appendChild(el('span',null,leaveDay(l)));
-          var x=el('button','x','×');x.type='button';x.setAttribute('aria-label','刪除這筆請假');
-          var armed=false,tm=0;
-          x.onclick=function(){
-            if(!armed){armed=true;x.textContent='確認刪除';x.style.color='var(--bad)';x.style.fontSize='13px';
-              tm=setTimeout(function(){armed=false;x.textContent='×';x.style.color='';x.style.fontSize=''},4000);return}
-            clearTimeout(tm);delLeave(l.id);
-          };
-          row.appendChild(x);blk.appendChild(row);
+          row.appendChild(el('span',null,leaveDay(l)));blk.appendChild(row);
         });
         c.appendChild(blk);
       });
