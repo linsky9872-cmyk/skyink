@@ -223,7 +223,8 @@ button.tile{cursor:pointer}
 .tile .v small{font-size:13px;font-family:var(--font-body);font-weight:400;color:var(--muted);margin-left:4px}
 .tile.hot{border-color:var(--amber);background:var(--amber-tint)}
 .pcard{margin-top:10px}
-.pcard .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:8px 0 4px}.pcard .nums .bx{color:var(--ink);background:var(--amber-tint);border:1px solid transparent;border-radius:12px;padding:9px 10px}.pcard .nums .bx.z{background:transparent;border:1px dashed #a9b6b2}.pcard .nums .bx b{font-size:18px}.pcard .nums .bx b small{color:var(--ink);font-size:11px}
+.pcard .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:8px 0 4px}.pcard .nums .nsec{grid-column:1/-1;font-size:12px;color:var(--muted);margin:8px 0 -2px}.pcard .nums .nsec:first-child{margin-top:0}
+.pcard .nums .bx{color:var(--ink);background:var(--amber-tint);border:1px solid transparent;border-radius:12px;padding:9px 10px}.pcard .nums .bx.z{background:transparent;border:1px dashed #a9b6b2}.pcard .nums .bx b{font-size:18px}.pcard .nums .bx b small{color:var(--ink);font-size:11px}
 .pcard .nums b small{display:block;font-family:var(--font-body);font-size:12px;font-weight:400;color:var(--muted);line-height:1.3;margin-top:2px}
 .pcard .nums div{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}
 .pcard .nums b{font-family:var(--font-num);font-size:26px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
@@ -2111,10 +2112,35 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
     });
     return rows;
   }
+  function awayDatesOf(ym,u){
+    var days=awayDoc(ym),g=groupOf(u),night=pyNight(ym,u),lv={},out=[];
+    Object.keys(S.leaves).forEach(function(id){var l=S.leaves[id];if(l.uid!==u||statusOf(id)!=='approved')return;var e=l.end||l.start,d=l.start,c=0;while(d<=e&&c<400){lv[d]=1;d=addDays(d,1);c++}});
+    Object.keys(days).sort().forEach(function(d){if((days[d]||[]).indexOf(g)<0||lv[d])return;if(parse(d).getUTCDay()===5&&night[d])return;out.push(d)});
+    return out;
+  }
+  function dashExtra(u,yms){
+    var lv=[];
+    Object.keys(S.leaves).forEach(function(id){
+      var l=S.leaves[id];if(l.uid!==u||statusOf(id)!=='approved')return;
+      var dc=decisionOf(id),hrs=(dc&&dc.hours!=null&&dc.hours!=='')?Number(dc.hours):Number(l.hours);
+      var e=l.end||l.start,d=l.start,g=0,n=0;
+      while(d<=e&&g<400){var wd=parse(d).getUTCDay();if(wd>=1&&wd<=5)n++;d=addDays(d,1);g++}
+      lv.push({s:l.start,e:e,wt:(hrs>0&&n>0)?Math.min(1,hrs/8/n):1});
+    });
+    var X={worked:0,lateN:0,lateM:0,lateL:[],away:0,awayL:[],night:0};
+    yms.forEach(function(ym){
+      baseDays(ym,u).forEach(function(d){if(d>T)return;var f=0;lv.forEach(function(x){if(d>=x.s&&d<=x.e)f+=x.wt});X.worked+=1-Math.min(1,f)});
+      var ls=slLateStat(ym,u);X.lateN+=ls.count;X.lateM+=ls.min;ls.list.forEach(function(x){if(x.min>0)X.lateL.push(x)});
+      awayDatesOf(ym,u).forEach(function(d){if(d<=T){X.away++;X.awayL.push(d)}});
+      X.night+=Object.keys(pyNight(ym,u)).length;
+    });
+    return X;
+  }
   function renderDash(){
     $('d-title').textContent=dashLabel();
     $('d-mode').textContent=dash.year?'看月份':'看全年';
     var rows=dashData(),ids=sortedMembers();
+    var yms=[];(function(){var y=dash.ym.slice(0,4),cm=T.slice(0,7);if(dash.year){for(var m=1;m<=12;m++){var s=y+'-'+(m<10?'0':'')+m;if(s<=cm)yms.push(s)}}else if(dash.ym<=cm)yms.push(dash.ym)})();
     var totLv=0,totOt=0,off=0,pend=0;
     ids.forEach(function(u){totLv+=rows[u].lvH;totOt+=rows[u].otH;if(leaveToday(u))off++});
     Object.keys(S.leaves).forEach(function(id){if(!decisionOf(id))pend++});
@@ -2149,10 +2175,20 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
       function num(k,v){var d=el('div','bx'+((v==='0'||v==='—')?' z':''));d.appendChild(document.createTextNode(k));d.appendChild(el('b',null,v));nums.appendChild(d)}
       var by={};groupByType(r.lv).forEach(function(g){by[g.type]=g.h});
       function numT(k,h,lab){var d=el('div','bx'+(h>0?'':' z'));d.appendChild(document.createTextNode(lab||k));var b=el('b',null,fh(h/8)+' 天');b.appendChild(el('small',null,'（'+fh(h)+' 小時）'));d.appendChild(b);nums.appendChild(d)}
+      function sec(t){nums.appendChild(el('div','nsec',t))}
+      function bxx(k,v,sub,z){var d=el('div','bx'+(z?' z':''));d.appendChild(document.createTextNode(k));var b=el('b',null,v);if(sub)b.appendChild(el('small',null,sub));d.appendChild(b);nums.appendChild(d)}
+      var X=dashExtra(u,yms);
+      sec('出勤');
+      bxx('上班天數',fh(Math.round(X.worked*10)/10)+' 天','',X.worked<=0);
+      bxx('遲到',X.lateN+' 次',X.lateN?'共 '+X.lateM+' 分鐘':'',X.lateN===0);
+      bxx('外地',X.away+' 天','',X.away===0);
+      sec('請假');
       ['特休','病假','事假'].forEach(function(k){numT(k,by[k]||0)});
       Object.keys(by).forEach(function(k){if(['特休','病假','事假'].indexOf(k)<0&&by[k]>0)numT(k,by[k])});
-      num('加班（次）',String(r.otH));
-      if(cur)numT('特休剩餘',cur.remain,'特休剩餘');else num('特休剩餘','—');
+      sec('加班');
+      bxx('加班',r.otH+' 次','',r.otH===0);
+      bxx('夜間加班',X.night+' 天','',X.night===0);
+      if(cur)numT('特休剩餘',cur.remain,'特休剩餘');else bxx('特休剩餘','—','',true);
       c.appendChild(nums);
       groupByType(r.lv).forEach(function(g){
         var blk=el('div');blk.style.marginTop='8px';
@@ -2172,7 +2208,9 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
         c.appendChild(blk);
       });
       if(r.ot.length){var b=el('div','ln');b.appendChild(el('b',null,'加班：'));b.appendChild(document.createTextNode(r.ot.map(function(o){return nice(o.date)+' '+o.site}).join('、')));c.appendChild(b)}
-      if(!r.lv.length&&!r.ot.length)c.appendChild(el('div','ln','這段期間沒有請假或加班。'));
+      if(X.lateL.length){var lb=el('div','ln');lb.style.marginTop='8px';lb.appendChild(el('b',null,'遲到／早退　'+X.lateN+' 次（共 '+X.lateM+' 分鐘）'));c.appendChild(lb);var ld=el('div','ln');ld.textContent=X.lateL.map(function(x){return nice(x.date)+' '+x.min+' 分'+(x.kind==='早退'?'（早退）':'')}).join('、');c.appendChild(ld)}
+      if(X.awayL.length){var ab=el('div','ln');ab.style.marginTop='8px';ab.appendChild(el('b',null,'外地　'+X.away+' 天'));c.appendChild(ab);var ad=el('div','ln');ad.textContent=X.awayL.map(function(d){return nice(d)}).join('、');c.appendChild(ad)}
+      if(!r.lv.length&&!r.ot.length&&!X.lateL.length&&!X.awayL.length)c.appendChild(el('div','ln','這段期間沒有請假或加班。'));
       box.appendChild(c);
     });
   }
