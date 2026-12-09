@@ -1311,7 +1311,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     var tipOk=true;try{var tv=Number(localStorage.getItem('skyink_rptip')||0);if(tv&&Date.now()-tv<7*86400000)tipOk=false}catch(e){}
     if(tipOk&&!isAdmin&&uid){
       var tp=el('div','rp-tip'),tic=el('div','ic','!'),tbd=el('div'),txx=el('button','xx','×');txx.type='button';txx.setAttribute('aria-label','先關掉，一週後再提醒');
-      tbd.appendChild(el('div','tt','叮！修繕補登小提醒'));tbd.appendChild(el('div','ss','如果這場有修繕，離場後也能補登喔！點開橫條就有按鈕。沒有修繕就不用理它。'));
+      tbd.appendChild(el('div','tt','【叮！支線任務：宿主重生了!?】'));tbd.appendChild(el('div','ss','任務說明：離場後才想起有狀況？點開橫條就能補登。'));tbd.appendChild(el('div','ss','沒事的話，請宿主無視本提示。'));
       txx.onclick=function(){try{localStorage.setItem('skyink_rptip',String(Date.now()))}catch(e){}tp.remove()};
       tp.appendChild(tic);tp.appendChild(tbd);tp.appendChild(txx);b.appendChild(tp);
     }
@@ -2758,7 +2758,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     rl.forEach(function(r){
       var it=el('div','item');it.appendChild(el('div','main',nice(r.date)+'　'+r.site));
       it.appendChild(el('div','sub','人員：'+crewNames(r)+(r.photos&&r.photos.length?'　照片 '+r.photos.length+' 張':'')));
-      it.appendChild(el('div','rpt','內容：'+r.repair.work+(r.repair.mat?'\n材料：'+r.repair.mat:'')));it.appendChild(billCtl(r));
+      it.appendChild(el('div','rpt','內容：\n'+r.repair.work+(r.repair.mat?'\n材料：\n'+r.repair.mat:'')));it.appendChild(billCtl(r));
       rb.appendChild(it);
     });
     var hb=$('st-hol');hb.textContent='';
@@ -4063,7 +4063,7 @@ function xlsxZip(files){
   }
   function addRepair(parent,r){
     if(!r.repair)return;
-    var lt=r.repair.late&&r.repair.lateAt?'（事後補登 '+new Date(Date.parse(r.repair.lateAt)+8*3600000).toISOString().slice(5,16).replace('T',' ').replace('-','/')+'）':'';var d=el('div','rpt','📝 現場回報'+lt+'\n內容：'+r.repair.work+(r.repair.mat?'\n材料：'+r.repair.mat:''));parent.appendChild(d);if(isAdmin)parent.appendChild(billCtl(r));
+    var lt=r.repair.late&&r.repair.lateAt?'（事後補登 '+new Date(Date.parse(r.repair.lateAt)+8*3600000).toISOString().slice(5,16).replace('T',' ').replace('-','/')+'）':'';var d=el('div','rpt','📝 現場回報'+lt+'\n內容：\n'+r.repair.work+(r.repair.mat?'\n材料：\n'+r.repair.mat:''));parent.appendChild(d);if(isAdmin)parent.appendChild(billCtl(r));
   }
   var BILL_FROM='2026-12-09';
 function billState(r){if(r.billable===true)return 'yes';if(r.billable===false)return 'no';return String(r.date)<BILL_FROM?'yes':'pending'}
