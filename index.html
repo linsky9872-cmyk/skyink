@@ -191,6 +191,7 @@ details.sec>.card,details.sec>div.card{border:0;padding:0 0 14px;background:tran
 .hl.lv{background:var(--amber-tint);color:var(--amber);background:color-mix(in srgb,#f2c200 55%,var(--surface));color:var(--ink)}
 .hl.evb{background:var(--accent-tint);color:var(--accent);background:color-mix(in srgb,var(--accent) 30%,var(--surface))}
 .mk.mine{box-shadow:0 0 0 2px var(--amber)}
+#on-nudge{border:1px solid #e8c875;background:var(--amber-tint);border-radius:12px;padding:10px 12px;display:grid;gap:8px}#on-nudge[hidden]{display:none}#on-nudge .nt{font-size:12px;color:var(--amber)}#on-nudge .nb{line-height:1.7;color:var(--ink)}#on-nudge .na{display:flex;gap:8px;flex-wrap:wrap}
 .chkrow{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
 .chkrow input{width:auto}
 .rpt{margin-top:4px;padding:6px 8px;border-radius:8px;background:var(--amber-tint);color:var(--ink);font-size:13px;white-space:pre-wrap}
@@ -366,6 +367,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     <div id="on-card-wrap">
     <h2 class="composeh">目前在場</h2>
     <div class="compose card" id="on-card" hidden>
+      <div id="on-nudge" hidden><div class="nt">系統提示</div><div class="nb">【叮！】檢測到宿主準備離場。<br>系統提示：現場有沒有狀況要回報？<br>漏水、追加、缺料，業主很歡都可以報。</div><div class="na"><button class="btn small" type="button" id="nu-yes">接任務，我要回報</button><button class="btn ghost small" type="button" id="nu-no">今天一切正常</button></div></div>
       <div id="on-info"></div>
       <div id="on-who" hidden></div>
       <div class="row2">
@@ -4118,11 +4120,16 @@ function addFlags(parent,r){punchFlags(r).forEach(function(t){var d=el('div','su
       if(curOn!==s.id){curOn=s.id;$('on-end').value=nowHM();$('on-note').value=s.note||'';$('rp-on').checked=false;$('rp-box').hidden=true;$('rp-work').value='';$('rp-mat').value='';stayOn={}}
       buildWho(s);
     }else{curOn='';stayOn={};$('on-who').hidden=true}
+updNudge();
     if(!$('rep-start').dataset.t)$('rep-start').value=nowHM();
     $('rep-start').max=nowHM();$('on-end').max=(s&&s.date===T)?nowHM():'';
   }
   $('rep-start').oninput=function(){$('rep-start').dataset.t='1'};
-  $('rp-on').onchange=function(){$('rp-box').hidden=!$('rp-on').checked};
+  var nudgeOff={};
+function updNudge(){var s=myOpen();$('on-nudge').hidden=!(s&&!nudgeOff[s.id]&&!$('rp-on').checked)}
+$('rp-on').onchange=function(){$('rp-box').hidden=!$('rp-on').checked;updNudge()};
+$('nu-yes').onclick=function(){$('rp-on').checked=true;$('rp-box').hidden=false;updNudge();$('rp-work').focus();try{$('rp-work').scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}};
+$('nu-no').onclick=function(){var s=myOpen();if(s)nudgeOff[s.id]=1;updNudge()};
   setInterval(function(){if(!$('rep-form').hidden&&!$('rep-start').dataset.t)$('rep-start').value=nowHM();$('rep-start').max=nowHM()},30000);
   $('rep-form').onsubmit=function(ev){
     ev.preventDefault();if(!db||!uid)return;
