@@ -784,7 +784,13 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
   function groupIds(){return groupList().map(function(g){return g.id})}
   function gIdx(id){return groupIds().indexOf(id)}
   function grpCls(g){var l=groupList(),c=0;for(var i=0;i<l.length;i++)if(l[i].id===g){c=l[i].c;break}return 'chip grp'+['','B','C','D','E','F'][((c%6)+6)%6]}
-  function decisionOf(id){return S.decisions[id]||null}
+  /* 被駁回後，申請人修改（edited 比駁回時間新）就視為重新送審 */
+  function decisionOf(id){
+    var d=S.decisions[id]||null;
+    if(d&&d.status==='rejected'){var r=S.ot[id]||S.leaves[id];if(r&&r.edited&&String(r.edited)>String(d.at||''))return null}
+    return d;
+  }
+  function lockedDec(id){var d=decisionOf(id);return !!d&&d.status!=='rejected'}
   function statusOf(id){var d=decisionOf(id);return d?d.status:'pending'}
   function chip(st){var c=el('span','chip',st==='approved'?'已核准':st==='rejected'?'已駁回':'待審');c.classList.add(st==='approved'?'ok':st==='rejected'?'bad':'pending');return c}
   function STD(){return S.settings.stdEnd||'17:00'}
@@ -1513,19 +1519,19 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     sv.onclick=function(){
       err.hidden=true;
       function bad(t){err.textContent=t;err.hidden=false}
-      if(decisionOf(l.id)){toast('這筆已經審核，不能再修改');editLeaveId=null;renderMyLeaves(true);return}
+      if(lockedDec(l.id)){toast('這筆已經審核，不能再修改');editLeaveId=null;renderMyLeaves(true);return}
       if(!dr.start||!dr.end||dr.end<dr.start||!(dr.hours>0)){bad('請確認日期與時數。');return}
       if(dr.type==='特休'){
         if(!(S.hr[uid]&&S.hr[uid].hireDate)){bad('主管還沒設定你的到職日，暫時無法申請特休。');return}
         var pp=periodAt(uid,dr.start);
         if(!pp){bad('這天還沒有特休（到職滿六個月才開始）。');return}
-        var back=(l.type==='特休'&&l.start>=pp.start&&l.start<=pp.end)?(Number(l.hours)||0):0;
+        var wasRej=!!decisionOf(l.id)&&decisionOf(l.id).status==='rejected';var back=(!wasRej&&l.type==='特休'&&l.start>=pp.start&&l.start<=pp.end)?(Number(l.hours)||0):0;
         var avail=pp.remain-pp.pend+back;
         if(dr.hours>avail){bad('特休不足：「'+pp.label+'」區間剩餘 '+fh(avail)+' 小時（已扣除其他待審）。');return}
       }
       sv.disabled=true;
       db.collection('leaves').doc(l.id).update({type:dr.type,part:dr.part,start:dr.start,end:dr.end,hours:dr.hours,reason:(dr.reason||'').trim(),edited:new Date().toISOString()})
-        .then(function(){editLeaveId=null;toast('已修改，等主管審核');renderMyLeaves(true)}).catch(fail).then(function(){sv.disabled=false});
+        .then(function(){editLeaveId=null;toast('已修改，重新送審，等主管審核');renderMyLeaves(true)}).catch(fail).then(function(){sv.disabled=false});
     };
     a.appendChild(sv);a.appendChild(cx);g.appendChild(a);f.appendChild(g);return f;
   }
@@ -1547,19 +1553,19 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     sv.onclick=function(){
       err.hidden=true;
       function bad(t){err.textContent=t;err.hidden=false}
-      if(decisionOf(o.id)){toast('這筆已經審核，不能再修改');editOtId=null;sigs.ot=null;renderMyOt();return}
+      if(lockedDec(o.id)){toast('這筆已經審核，不能再修改');editOtId=null;sigs.ot=null;renderMyOt();return}
       var cr=crew.get();
       var newSite=siteCtl.get();
       if(!dr.date||!newSite){bad('請填日期與案場。');return}
       if(!cr.length){bad('請選擇加班人員。');return}
       sv.disabled=true;
       db.collection('ot').doc(o.id).update({date:dr.date,site:newSite,crew:cr,reason:(dr.reason||'').trim(),edited:new Date().toISOString()})
-        .then(function(){editOtId=null;sigs.ot=null;toast('已修改，等主管審核');renderMyOt()}).catch(fail).then(function(){sv.disabled=false});
+        .then(function(){editOtId=null;sigs.ot=null;toast('已修改，重新送審，等主管審核');renderMyOt()}).catch(fail).then(function(){sv.disabled=false});
     };
     a.appendChild(sv);a.appendChild(cx);g.appendChild(a);f.appendChild(g);return f;
   }
   function renderMyLeaves(force){
-    if(editLeaveId&&(!S.leaves[editLeaveId]||decisionOf(editLeaveId)))editLeaveId=null;
+    if(editLeaveId&&(!S.leaves[editLeaveId]||lockedDec(editLeaveId)))editLeaveId=null;
     if(!force&&editLeaveId)return;
     var c=$('my-leaves');c.textContent='';
     var arr=Object.keys(S.leaves).map(function(id){return Object.assign({id:id},S.leaves[id])}).filter(function(l){return l.uid===uid}).sort(function(a,b){return a.start<b.start?1:-1});
@@ -1578,7 +1584,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
         b.onclick=function(){db.collection('leaves').doc(l.id).delete().then(function(){toast('已取消')}).catch(fail)};
         a.appendChild(eb);a.appendChild(b);it.appendChild(a);
       }else if(d&&d.status==='rejected'){
-        var a5=el('div','acts');a5.appendChild(trashBtn(function(){delLeave(l.id)},'刪除這筆被駁回的申請'));a5.appendChild(el('span','sub','被駁回的申請可以刪除'));it.appendChild(a5);
+        var a5=el('div','acts'),eb5=el('button','btn small','修改後重新送審');eb5.type='button';eb5.onclick=function(){editLeaveId=l.id;editDraft={type:l.type,part:l.part||'full',start:l.start,end:l.end,hours:Number(l.hours)||0,reason:l.reason||''};renderMyLeaves(true)};a5.appendChild(eb5);a5.appendChild(trashBtn(function(){delLeave(l.id)},'刪除這筆被駁回的申請'));a5.appendChild(el('span','sub','被駁回：可以修改後重新送審，或刪除'));it.appendChild(a5);
       }
       c.appendChild(it);
     });
@@ -1865,7 +1871,7 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
   function otAdminForm(o){
     var f=el('div','item'),g=el('div');g.style.display='grid';g.style.gap='10px';
     g.appendChild(el('div','main','修改加班紀錄（主管）'));
-    var ky=el('select');Object.keys(KINDS).forEach(function(k){var op=el('option',null,KINDS[k]);op.value=k;ky.appendChild(op)});ky.value=o.kind||'site';
+    var ky=el('select');Object.keys(KINDS).forEach(function(k){if(k==='remote'&&(o.kind||'site')!=='remote')return;var op=el('option',null,KINDS[k]);op.value=k;ky.appendChild(op)});ky.value=o.kind||'site';
     var dt=el('input');dt.type='date';dt.value=o.date;
     var sb=el('div'),siteCtl=mkSite(sb,o.site||'');
     g.appendChild(editField('狀況',ky));
@@ -1986,7 +1992,7 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
   function renderMyOt(){
     $('ot-hint').textContent='正常下班時間 '+STD()+'。「案場趕工」請在下班前送出，逾時會標記。收工後在案場按離場打卡會自動回報離場；其他狀況請回到這頁填時間。';
     $('ot-month').textContent=S.members[uid]?('你本月已核准加班 '+otMonthCount(uid)+' 次'):'';
-    if(editOtId&&(!S.ot[editOtId]||decisionOf(editOtId))){editOtId=null;sigs.ot=null}
+    if(editOtId&&(!S.ot[editOtId]||lockedDec(editOtId))){editOtId=null;sigs.ot=null}
     if(editOtId)return;
     var sig=JSON.stringify([S.ot,S.decisions,S.members,S.settings,!!assets]);
     if(sigs.ot===sig)return;
@@ -2045,7 +2051,7 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
         cb.onclick=function(){db.collection('ot').doc(o.id).delete().then(function(){toast('已取消')}).catch(fail)};
         a3.appendChild(eb);a3.appendChild(cb);it.appendChild(a3);
       }else if(d&&d.status==='rejected'&&(byOf(o)===uid||isAdmin)){
-        var a4=el('div','acts');a4.appendChild(trashBtn(function(){delOt(o.id)},'刪除這筆被駁回的申請'));a4.appendChild(el('span','sub','被駁回的申請可以刪除'));it.appendChild(a4);
+        var a4=el('div','acts'),eb4=el('button','btn small','修改後重新送審');eb4.type='button';eb4.onclick=function(){editOtId=o.id;editOtDraft={date:o.date,site:o.site||'',reason:o.reason||'',crew:crewOf(o).slice()};sigs.ot=null;renderMyOt()};a4.appendChild(eb4);a4.appendChild(trashBtn(function(){delOt(o.id)},'刪除這筆被駁回的申請'));a4.appendChild(el('span','sub','被駁回：可以修改後重新送審，或刪除'));it.appendChild(a4);
       }
       c.appendChild(it);
     });
