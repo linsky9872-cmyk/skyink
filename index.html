@@ -4218,6 +4218,10 @@ $('nu-no').onclick=function(){var s=myOpen();if(s)nudgeOff[s.id]=1;updNudge()};
     if(!crew.length){toast('請選擇加班人員');return}
     var onl=crew.filter(function(u){return fullLeaveOn(u,date)});
     if(onl.length){toast(onl.map(nameOf).join('、')+' 當天請假，不能申請加班');crewOt.render();return}
+    if(kind==='site'){
+      var offs=crew.filter(function(u){return !Object.keys(S.reports).some(function(id){var r=S.reports[id];return r.date===date&&r.site===osite&&crewOf(r).indexOf(u)>=0})});
+      if(offs.length){toast(offs.map(nameOf).join('、')+' 當天沒有在「'+osite+'」打卡，不能列入加班（請先到場打卡，或改選正確的案場）');return}
+    }
     var files=otPhotos?otPhotos.files():[];
     if(kind==='site'&&otPhotos&&!files.length){toast('請附上現場照片');return}
     var late=date!==T||(kind==='site'&&nowHM()>STD());
