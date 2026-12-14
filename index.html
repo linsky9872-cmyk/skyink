@@ -4194,12 +4194,13 @@ $('nu-no').onclick=function(){var s=myOpen();if(s)nudgeOff[s.id]=1;updNudge()};
       .then(function(){$('lv-reason').value='';toast('已送出，等主管審核')}).catch(fail);
   };
   var KH={site:'鄰近下班時間回報：案場、小組人員、現場照片（必附）。離場時在「案場」頁按離場打卡會自動回報。',
-    delay:'行車途中或一抵達公司就回報：說明延誤原因並附照片，抵達公司後回來填抵達時間。',
+    delay:'離場後回到公司超過下班時間，補卡時申請：案場選你最後離場的那個，說明延誤原因並附照片。送出時會自動記錄目前時間為抵達公司時間（只是紀錄，不影響結算）。',
     remote:'由案場負責人統一填。收工後記錄離開案場、抵達公司、統一離開公司三個時間。'};
   function otKindUI(){
     var k=$('ot-kind').value;$('ot-kindhint').textContent=KH[k];
     $('ot-reason-l').firstChild.textContent=k==='delay'?'延誤原因（必填）':'原因（選填）';
     $('ot-photos-t').textContent=k==='site'?'現場照片（必附）':'現場或行車照片（選填）';
+    if(k==='delay'&&typeof otSite!=='undefined'&&otSite&&!otSite.get()){var mine=Object.keys(S.reports).map(function(id){return S.reports[id]}).filter(function(r){return r.date===T&&uid&&crewOf(r).indexOf(uid)>=0}).sort(function(a,b){return String(a.startTime||'')<String(b.startTime||'')?-1:1});if(mine.length)otSite.set(mine[mine.length-1].site)}
   }
   $('ot-kind').onchange=otKindUI;otKindUI();$('ot-date').addEventListener('change',function(){crewOt.render()});
   $('ot-form').onsubmit=function(ev){
@@ -4210,17 +4211,18 @@ $('nu-no').onclick=function(){var s=myOpen();if(s)nudgeOff[s.id]=1;updNudge()};
     if(!crew.length){toast('請選擇加班人員');return}
     var onl=crew.filter(function(u){return fullLeaveOn(u,date)});
     if(onl.length){toast(onl.map(nameOf).join('、')+' 當天請假，不能申請加班');crewOt.render();return}
-    if(kind==='site'){
+    if(kind==='site'||kind==='delay'){
       var offs=crew.filter(function(u){return !Object.keys(S.reports).some(function(id){var r=S.reports[id];return r.date===date&&r.site===osite&&crewOf(r).indexOf(u)>=0})});
       if(offs.length){toast(offs.map(nameOf).join('、')+' 當天沒有在「'+osite+'」打卡，不能列入加班（請先到場打卡，或改選正確的案場）');return}
     }
     var files=otPhotos?otPhotos.files():[];
     if(kind==='site'&&otPhotos&&!files.length){toast('請附上現場照片');return}
     var late=date!==T||(kind==='site'&&nowHM()>STD());
+    var delayT=(kind==='delay'&&date===T)?nowHM():null;
     var btn=$('ot-btn');btn.disabled=true;btn.textContent='送出中…';
     uploadAll(files,{date:date,site:osite,who:nameOf(uid),tag:'加班'}).then(function(ids){
-      return ensureSite(osite).then(function(){return db.collection('ot').add({by:uid,date:date,kind:kind,site:osite,crew:crew,reason:reason,photos:ids,late:late,at:new Date().toISOString()})});
-    }).then(function(){otSite.set('');$('ot-reason').value='';if(otPhotos)otPhotos.clear();toast(late?'已送出（標記為逾時回報），收工後記得回報離場':'已送出加班申請，收工後記得回報離場')})
+      return ensureSite(osite).then(function(){return db.collection('ot').add(Object.assign({by:uid,date:date,kind:kind,site:osite,crew:crew,reason:reason,photos:ids,late:late,at:new Date().toISOString()},delayT?{endTime:delayT}:{}))});
+    }).then(function(){otSite.set('');$('ot-reason').value='';if(otPhotos)otPhotos.clear();toast(delayT?'已送出，抵達公司時間已記錄為 '+delayT:late?'已送出（標記為逾時回報），收工後記得回報離場':'已送出加班申請，收工後記得回報離場')})
       .catch(function(){toast('送出失敗，請稍後再試')}).then(function(){btn.disabled=false;btn.textContent='送出加班申請'});
   };
   $('ev-form').onsubmit=function(ev){
