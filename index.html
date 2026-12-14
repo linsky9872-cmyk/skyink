@@ -2722,12 +2722,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
           d=addDays(d,1);g++;
         }
       });
-      var night={};
-      Object.keys(S.ot).forEach(function(id){
-        var o=S.ot[id];if(statusOf(id)!=='approved'||String(o.date).slice(0,7)!==ym||crewOf(o).indexOf(u)<0)return;
-        var t=o.kind==='remote'?(o.t3||o.endTime):o.endTime;
-        if(isNightEnd(o,t))night[o.date]=1;
-      });
+      var night=pyNight(ym,u);
       var nn=Object.keys(night).length,actual=Math.max(0,days.length-tot);
       out.push({u:u,base:days.length,ded:ded,leave:tot,actual:actual,night:nn,amount:actual*MEAL_DAY+nn*MEAL_NIGHT});
     });
@@ -2766,7 +2761,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       mb.appendChild(mkTable(['人員','基礎出勤日','請假日','實際出勤','夜間加班','補助（元）'],rows2,['合計','','','','',money(sum)]));
       var lines=md.filter(function(m){return m.leave>0}).map(function(m){return nameOf(m.u)+'：'+Object.keys(m.ded).map(function(t){return t+' '+fh(m.ded[t])+' 天'}).join('、')});
       if(lines.length)mb.appendChild(el('p','hint','請假扣除明細　'+lines.join('；')));
-      mb.appendChild(el('p','hint','基礎出勤日＝當月週一到週五，扣掉下方登錄的國定假日（到職日之前不算）；實際出勤＝基礎出勤日－有請假的日子（不論全天或半天，只要當天有請假就整天不算；病假、事假、特休、喪假、颱風假等都算）；每天 '+MEAL_DAY+' 元。夜間加班：已核准的加班離場超過 19:00，該日再加 '+MEAL_NIGHT+' 元。'));
+      mb.appendChild(el('p','hint','基礎出勤日＝當月週一到週五，扣掉下方登錄的國定假日（到職日之前不算）；實際出勤＝基礎出勤日－有請假的日子（不論全天或半天，只要當天有請假就整天不算；病假、事假、特休、喪假、颱風假等都算）；每天 '+MEAL_DAY+' 元。夜間加班：月初補登的加班時數，從下班時間起算超過到 19:00 的長度，該日再加 '+MEAL_NIGHT+' 元。'));
     }
     var rb=$('st-rep');rb.textContent='';
     var rl=repairList();
@@ -3101,7 +3096,7 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
     if(gs.indexOf(pyAwayG)<0)pyAwayG=gs[0];
     var days=awayDoc(ym),pl=awayPlanDoc(ym),hasPlan=Object.keys(pl).length>0;
     function awCls(d,a){var p=(pl[d]||[]).indexOf(pyAwayG)>=0,c=a.indexOf(pyAwayG)>=0;if(!hasPlan)return c?' on':'';if(p&&c)return ' dn';if(p)return ' rq';if(c)return ' bad';return ''}
-    box.appendChild(el('p','hint','先在主管行事曆登記哪一組要去外地（淺黃）；算薪水時在這裡點日期確認（變綠）。沒登記就點選會變紅，請再確認。每人每天 150 元，實際算給「該組、當天沒請假」的師傅；週五如果有報加班到晚上 7 點後，當天不重複補貼。'));
+    box.appendChild(el('p','hint','先在主管行事曆登記哪一組要去外地（淺黃）；算薪水時在這裡點日期確認（變綠）。沒登記就點選會變紅，請再確認。每人每天 150 元，實際算給「該組、當天沒請假」的師傅；週五如果補登的加班時數算夜間加班（超過晚上 7 點），當天不重複補貼。'));
     var chips=el('div','sl-chips');
     gs.forEach(function(g){var b=el('button','sl-chip'+(g===pyAwayG?' a':''),GL[g]);b.type='button';b.onclick=function(){pyAwayG=g;renderAway(ym)};chips.appendChild(b)});
     box.appendChild(chips);
@@ -3126,13 +3121,10 @@ show();card.appendChild(tabs);card.appendChild(row);st.appendChild(card);
       var sp=el('p','hint',st.join('　'));box.appendChild(sp);
     }
   }
+  /* 夜間加班：看月初補登的加班時數；下班時間起算，時數超過到 19:00 的長度就算夜間 */
   function pyNight(ym,u){
-    var night={};
-    Object.keys(S.ot).forEach(function(id){
-      var o=S.ot[id];if(statusOf(id)!=='approved'||String(o.date).slice(0,7)!==ym||crewOf(o).indexOf(u)<0)return;
-      var t=o.kind==='remote'?(o.t3||o.endTime):o.endTime;
-      if(isNightEnd(o,t))night[o.date]=1;
-    });
+    var od=pyOtDays(ym,u),thr=NIGHT_AFTER-toMin(STD()),night={};
+    Object.keys(od).forEach(function(d){var h=Number(od[d])||0;if(h>0&&h*60>thr)night[d]=1});
     return night;
   }
   function pyAway(ym,u){
