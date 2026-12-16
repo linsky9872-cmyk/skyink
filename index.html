@@ -790,7 +790,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     if(d&&d.status==='rejected'){var r=S.ot[id]||S.leaves[id];if(r&&r.edited&&String(r.edited)>String(d.at||''))return null}
     return d;
   }
-  function lockedDec(id){var d=decisionOf(id);return !!d&&d.status!=='rejected'}
+  function lockedDec(id){var oo=S.ot&&S.ot[id];if(oo&&rLocked(oo.date))return true;var d=decisionOf(id);return !!d&&d.status!=='rejected'}
   function statusOf(id){var d=decisionOf(id);return d?d.status:'pending'}
   function chip(st){var c=el('span','chip',st==='approved'?'已核准':st==='rejected'?'已駁回':'待審');c.classList.add(st==='approved'?'ok':st==='rejected'?'bad':'pending');return c}
   function STD(){return S.settings.stdEnd||'17:00'}
@@ -1194,6 +1194,7 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     return b;
   }
   function delOt(id){
+    var oo=S.ot[id];if(oo&&rLocked(oo.date)){toast('這天已鎖定，不能刪除');return Promise.resolve()}
     return db.collection('ot').doc(id).delete()
       .then(function(){return db.collection('decisions').doc(id).delete().catch(function(){})})
       .then(function(){toast('已刪除')}).catch(fail);
@@ -1977,7 +1978,7 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
       if(isAdmin){
         var ad=el('div','acts'),eb=el('button','btn small','修改');eb.type='button';
         eb.onclick=function(){editRepId='o:'+o.id;editRepDate=calSel;renderCalDetail(true)};
-        ad.appendChild(eb);ad.appendChild(trashBtn(function(){delOt(o.id)},'刪除這筆加班'));it.appendChild(ad);
+        if(rLocked(o.date)){it.appendChild(el('div','sub','🔒 已鎖定（確認到 '+nice(lockTo())+'），不能修改或刪除'))}else{ad.appendChild(eb);ad.appendChild(trashBtn(function(){delOt(o.id)},'刪除這筆加班'));it.appendChild(ad)}
       }
       c.appendChild(it);
     });
@@ -2046,7 +2047,7 @@ var noteDraft=null,noteEdit=null,editEvId=null,evOrigAt='',lockDirty=false;
         it.appendChild(el('div','sub','未回報離場'));
       }
       if(d&&d.note)it.appendChild(el('div','sub','主管：'+d.note));
-      if(!d&&(byOf(o)===uid||isAdmin)){
+      if(rLocked(o.date)){it.appendChild(el('div','sub','🔒 已鎖定（確認到 '+nice(lockTo())+'），不能修改或刪除'))}else if(!d&&(byOf(o)===uid||isAdmin)){
         if(o.edited)it.appendChild(el('div','sub','已修改過，等主管審核'));
         var a3=el('div','acts'),eb=el('button','btn small','修改'),cb=el('button','btn ghost small','取消申請');eb.type='button';cb.type='button';
         eb.onclick=function(){editOtId=o.id;editOtDraft={date:o.date,site:o.site||'',reason:o.reason||'',crew:crewOf(o).slice()};sigs.ot=null;renderMyOt()};
