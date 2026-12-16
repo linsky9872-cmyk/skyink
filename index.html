@@ -871,10 +871,12 @@ window.BOOT=(function(){var k='';try{k=new URLSearchParams(location.search).get(
     if(sigs.o===sg)return;drawOrd();
   }
   var KINDS={site:'案場趕工',delay:'車程延誤',remote:'外地案場'};
+  function siteLeave(o){var best='';Object.keys(S.reports).forEach(function(id){var r=S.reports[id];if(r.date===o.date&&r.site===o.site&&r.endTime&&String(r.endTime)>best)best=String(r.endTime)});return best}
   function otEndTxt(o){
     var k=o.kind||'site';
     if(k==='remote')return '離開案場 '+(o.t1||'—')+'・抵達公司 '+(o.t2||'—')+'・離開公司 '+(o.t3||o.endTime||'—');
-    return (k==='delay'?'抵達公司 ':'離場 ')+(o.endTime||'—');
+    if(k==='delay')return '離開案場 '+(o.t1||siteLeave(o)||'—')+'・抵達公司 '+(o.endTime||'—');
+    return '離場 '+(o.endTime||'—');
   }
 
   /* 特休：勞基法第 38 條，週年制。每個區間 = 原始天數 + 上一區間遞延；
@@ -3764,7 +3766,7 @@ function xlsxZip(files){
     if(kind==='ot'){
       head=['日期','狀況','案場','人員','原因','逾時回報','申請照片數','離場時間','離開案場','抵達公司','離開公司','離場照片數','狀態','主管備註'];
       Object.keys(S.ot).forEach(function(id){var o=S.ot[id];if(!ok(o.date))return;var d=decisionOf(id),k=o.kind||'site';
-        rows.push([o.date,KINDS[k],o.site,crewNames(o),o.reason||'',o.late?'是':'',(o.photos||[]).length,k==='remote'?'':(o.endTime||''),o.t1||'',o.t2||'',k==='remote'?(o.t3||o.endTime||''):'',(o.endPhotos||[]).length,STX[statusOf(id)],d&&d.note||''])});
+        rows.push([o.date,KINDS[k],o.site,crewNames(o),o.reason||'',o.late?'是':'',(o.photos||[]).length,(k==='remote'||k==='delay')?'':(o.endTime||''),o.t1||(k==='delay'?siteLeave(o):''),o.t2||(k==='delay'?(o.endTime||''):''),k==='remote'?(o.t3||o.endTime||''):'',(o.endPhotos||[]).length,STX[statusOf(id)],d&&d.note||''])});
       rows.sort(byDate);return {head:head,rows:rows};
     }
     if(kind==='reports'){
